@@ -1,11 +1,12 @@
 /* ==========================================================================
-   SS. MM. los Reyes Magos · Paulo Londra "entre CIELOS" VIP Experience (v3.0)
-   Mobile-first luxury stylesheet (360–440px stage, royal cover, 4-scene 3D HUD)
+   SS. MM. los Reyes Magos - Paulo Londra "entre CIELOS" VIP Experience (v4.0)
+   Luxury editorial stylesheet: Cormorant Garamond + Outfit + Plus Jakarta Sans
+   Ultra-immersive minimal 3D overlay & single-track VIP ticket
    ========================================================================== */
 
 :root {
   /* ------------------------------------------------------------------------
-   * Palette — Chapters 0–5: Noche de Reyes (Deep Cosmic Midnight Navy)
+   * Palette — Chapters 0-1 & 3D Stage: Noche de Reyes (Cosmic Midnight Navy)
    * ------------------------------------------------------------------------ */
   --bg-deep: #060a18;
   --bg-mid: #0b1128;
@@ -24,7 +25,7 @@
   --crimson: #d63447;
   --crimson-deep: #961c2a;
 
-  /* Chapter 6: "entre CIELOS" Celestial Sky Accents */
+  /* Finale: "entre CIELOS" Celestial Cobalt Atmosphere */
   --cielos-sky: #72c4ff;
   --cielos-bright: #bfe4ff;
   --cielos-cobalt: #1a65c2;
@@ -41,9 +42,10 @@
   --glass-border: rgba(245, 200, 91, 0.24);
   --glass-border-subtle: rgba(255, 255, 255, 0.14);
 
-  /* Typography */
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-display: "Syne", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  /* Typography (Editorial Serif + Clean Geometric Display + Crisp Body) */
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-display: "Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   /* Layout & Motion */
   --stage-max: 440px;
@@ -79,7 +81,7 @@ body {
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
-  font-family: var(--font-sans);
+  font-family: var(--font-body);
   color: var(--text-main);
   line-height: 1.45;
   overflow-x: hidden;
@@ -120,6 +122,80 @@ body.mode-cielos :focus-visible {
 }
 
 /* ==========================================================================
+   Inline SVG Icons (.ui-icon) & State Toggles
+   ========================================================================== */
+
+.ui-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.btn-primary .ui-icon,
+.btn-secondary .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.sound-callout .ui-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--gold-bright);
+  opacity: 0.92;
+}
+
+.ticket-qr-lock .ui-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--cielos-sky);
+}
+
+#btn-sound .ui-icon {
+  width: 20px;
+  height: 20px;
+}
+
+#btn-sound[aria-pressed="true"] .icon-sound-on {
+  display: block;
+}
+
+#btn-sound[aria-pressed="true"] .icon-sound-off {
+  display: none;
+}
+
+#btn-sound[aria-pressed="false"] .icon-sound-on {
+  display: none;
+}
+
+#btn-sound[aria-pressed="false"] .icon-sound-off {
+  display: block;
+}
+
+#btn-play-toggle .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.ticket-player .icon-pause {
+  display: none;
+}
+
+.ticket-player .icon-play {
+  display: block;
+  transform: translateX(1px);
+}
+
+.ticket-player.is-playing .icon-pause {
+  display: block;
+}
+
+.ticket-player.is-playing .icon-play {
+  display: none;
+}
+
+/* ==========================================================================
    Ambient Backdrop (.bg-cosmos) — Noche de Reyes -> entre CIELOS
    ========================================================================== */
 
@@ -137,7 +213,7 @@ body.mode-cielos :focus-visible {
   transition: opacity 1.2s var(--ease-out);
 }
 
-/* Twinkling cosmic starfield (Chapters 0–5) */
+/* Twinkling cosmic starfield */
 .bg-cosmos::before {
   content: "";
   position: fixed;
@@ -165,7 +241,7 @@ body.mode-cielos :focus-visible {
   transition: opacity 1.2s var(--ease-out);
 }
 
-/* "entre CIELOS" luminous azure sky & soft sunlit clouds overlay (Chapter 6) */
+/* "entre CIELOS" luminous azure sky & sunlit clouds overlay (finale) */
 .bg-cosmos::after {
   content: "";
   position: fixed;
@@ -211,7 +287,7 @@ body.mode-cielos .bg-cosmos::after {
 }
 
 /* ==========================================================================
-   Shared 3D WebGL Viewport (#viewport-3d) — Chapters 2, 3, 4 & 5
+   Shared 3D WebGL Viewport (#viewport-3d)
    ========================================================================== */
 
 .viewport-3d {
@@ -242,7 +318,7 @@ body.mode-cielos .bg-cosmos::after {
 }
 
 /* ==========================================================================
-   Floating Sound Control (#btn-sound) — Clean Minimal Chrome
+   Floating Sound Control (#btn-sound)
    ========================================================================== */
 
 .sound-toggle {
@@ -256,19 +332,24 @@ body.mode-cielos .bg-cosmos::after {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 1.08rem;
-  line-height: 1;
+  color: var(--gold-bright);
   background: rgba(10, 15, 34, 0.62);
-  border: 1px solid rgba(245, 200, 91, 0.32);
+  border: 1px solid rgba(245, 200, 91, 0.34);
   box-shadow:
     0 8px 20px rgba(0, 0, 0, 0.34),
     inset 0 1px 0 rgba(255, 245, 212, 0.14);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  transition: transform 0.2s var(--ease-spring), border-color 0.3s ease, background 0.3s ease, opacity 0.25s ease;
+  transition:
+    transform 0.2s var(--ease-spring),
+    border-color 0.3s ease,
+    background 0.3s ease,
+    color 0.3s ease,
+    opacity 0.25s ease;
 }
 
 body.mode-cielos .sound-toggle {
+  color: var(--cielos-bright);
   background: rgba(8, 26, 66, 0.56);
   border-color: rgba(114, 196, 255, 0.42);
 }
@@ -288,12 +369,13 @@ body.mode-cielos .sound-toggle:hover {
 }
 
 .sound-toggle[aria-pressed="false"] {
-  opacity: 0.64;
+  opacity: 0.66;
+  color: var(--text-soft);
   border-color: rgba(255, 255, 255, 0.22);
 }
 
 /* ==========================================================================
-   Stage & Chapter State Machine
+   Stage & 4-Section Chapter State Machine
    ========================================================================== */
 
 .stage {
@@ -339,7 +421,7 @@ body.mode-cielos .sound-toggle:hover {
 @keyframes chapterIn {
   from {
     opacity: 0;
-    transform: translateY(18px) scale(0.978);
+    transform: translateY(18px) scale(0.98);
   }
   to {
     opacity: 1;
@@ -354,25 +436,8 @@ body.mode-cielos .sound-toggle:hover {
   }
   to {
     opacity: 0;
-    transform: translateY(-12px) scale(0.98);
+    transform: translateY(-12px) scale(0.985);
   }
-}
-
-/* Clean 3D passthrough HUD layout for ALL FOUR 3D scenes */
-#ch-box1,
-#ch-box2,
-#ch-envelope,
-#ch-scratch {
-  position: relative;
-  z-index: 20;
-  min-height: 100vh;
-  min-height: 100dvh;
-  justify-content: space-between;
-  padding-top: calc(22px + env(safe-area-inset-top));
-  padding-bottom: calc(22px + env(safe-area-inset-bottom));
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-select: none;
 }
 
 /* ==========================================================================
@@ -380,19 +445,19 @@ body.mode-cielos .sound-toggle:hover {
    ========================================================================== */
 
 .btn-primary,
-.btn-secondary,
-.btn-glass {
+.btn-secondary {
   width: 100%;
   min-height: 48px;
-  padding: 12px 18px;
+  padding: 12px 20px;
   border-radius: 15px;
-  font-size: 0.95rem;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
   font-weight: 700;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 9px;
   pointer-events: auto;
   transition:
     transform 0.22s var(--ease-spring),
@@ -470,52 +535,21 @@ body.mode-cielos .btn-secondary:hover {
   border-color: rgba(191, 228, 255, 0.62);
 }
 
-.btn-glass {
-  width: auto;
-  min-width: 210px;
-  min-height: 46px;
-  padding: 11px 22px;
-  border-radius: 999px;
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: var(--gold-bright);
-  background: rgba(14, 20, 44, 0.74);
-  border: 1px solid rgba(245, 200, 91, 0.38);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-.btn-glass:hover {
-  background: rgba(24, 34, 70, 0.88);
-  border-color: var(--gold-bright);
-  transform: translateY(-1px);
-}
-
-.btn-glass:active {
-  transform: scale(0.965);
-}
-
-/* Shared Kickers & Badges */
+/* Shared Kickers & Headers */
 .scene-kicker,
-.twist-badge,
-.scene-badge,
 #behavior-kicker,
-#box1-badge,
-#box2-badge,
-#env-badge,
-#scratch-badge,
 #ticket-kicker {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   margin: 0;
-  padding: 5px 13px;
+  padding: 5px 14px;
   border-radius: 999px;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   line-height: 1.1;
   color: var(--gold-bright);
@@ -528,8 +562,8 @@ body.mode-cielos .btn-secondary:hover {
 
 body.mode-cielos #ticket-kicker {
   color: var(--cielos-bright);
-  background: rgba(114, 196, 255, 0.15);
-  border-color: rgba(114, 196, 255, 0.45);
+  background: rgba(114, 196, 255, 0.14);
+  border-color: rgba(114, 196, 255, 0.44);
 }
 
 .chapter-header {
@@ -537,41 +571,41 @@ body.mode-cielos #ticket-kicker {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  max-width: 360px;
+  max-width: 368px;
 }
 
-/* Shared Scene Typography */
 .scene-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(1.5rem, 6.2vw, 2.02rem);
-  line-height: 1.08;
-  letter-spacing: -0.022em;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: clamp(1.9rem, 7.2vw, 2.5rem);
+  line-height: 1.1;
+  letter-spacing: 0em;
   text-wrap: balance;
   color: var(--text-main);
-  text-shadow: 0 6px 22px rgba(0, 0, 0, 0.64);
+  text-shadow: 0 6px 22px rgba(0, 0, 0, 0.6);
 }
 
 .scene-subtitle {
   margin: 0;
   max-width: 320px;
-  font-size: 0.9rem;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 1.42;
   color: var(--text-soft);
   text-wrap: balance;
   text-shadow: 0 3px 14px rgba(0, 0, 0, 0.72);
 }
 
 /* ==========================================================================
-   Cap. 0 — Royal Invitation Cover (#ch-intro)
+   Section 1 — Royal Invitation Cover (#ch-intro)
    ========================================================================== */
 
 #ch-intro {
   justify-content: center;
   gap: 18px;
-  padding-top: calc(64px + env(safe-area-inset-top));
+  padding-top: calc(56px + env(safe-area-inset-top));
   padding-bottom: calc(28px + env(safe-area-inset-bottom));
 }
 
@@ -602,7 +636,7 @@ body.mode-cielos #ticket-kicker {
   overflow: hidden;
 }
 
-/* Delicate engraved CSS corner filigree accents */
+/* Engraved corner filigree accents */
 .intro-card::before,
 .intro-card::after {
   content: "";
@@ -653,7 +687,7 @@ body.mode-cielos #ticket-kicker {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   color: var(--gold-bright);
   background:
     radial-gradient(circle at 38% 28%, rgba(255, 234, 164, 0.3), rgba(245, 200, 91, 0.1) 56%, rgba(12, 18, 42, 0.78) 100%);
@@ -695,9 +729,10 @@ body.mode-cielos #ticket-kicker {
   z-index: 2;
   margin: 4px 0 0;
   padding: 0;
+  font-family: var(--font-display);
   font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.22em;
+  font-weight: 600;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
   color: var(--gold);
   opacity: 0.94;
@@ -708,13 +743,13 @@ body.mode-cielos #ticket-kicker {
   position: relative;
   z-index: 2;
   margin: 2px 0 0;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(2.15rem, 8.8vw, 2.9rem);
-  line-height: 1.04;
-  letter-spacing: -0.025em;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: clamp(2.55rem, 10.2vw, 3.35rem);
+  line-height: 1.08;
+  letter-spacing: 0em;
   text-wrap: balance;
-  background: linear-gradient(180deg, #ffffff 16%, #fff1c2 56%, var(--gold) 100%);
+  background: linear-gradient(180deg, #ffffff 14%, #fff1c2 56%, var(--gold) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -732,7 +767,6 @@ body.mode-cielos #ticket-kicker {
   justify-content: center;
   gap: 12px;
   color: var(--gold-bright);
-  font-size: 0.78rem;
   line-height: 1;
 }
 
@@ -744,15 +778,25 @@ body.mode-cielos #ticket-kicker {
 }
 
 .intro-divider::before {
-  background: linear-gradient(90deg, transparent, rgba(245, 200, 91, 0.7));
+  background: linear-gradient(90deg, transparent, rgba(245, 200, 91, 0.72));
 }
 
 .intro-divider::after {
-  background: linear-gradient(90deg, rgba(245, 200, 91, 0.7), transparent);
+  background: linear-gradient(90deg, rgba(245, 200, 91, 0.72), transparent);
 }
 
+.intro-divider svg,
 .intro-divider span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   filter: drop-shadow(0 0 8px rgba(245, 200, 91, 0.65));
+}
+
+.intro-divider svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
 }
 
 #intro-subtitle,
@@ -760,9 +804,10 @@ body.mode-cielos #ticket-kicker {
   position: relative;
   z-index: 2;
   margin: 2px 0 0;
-  max-width: 300px;
-  font-size: 0.98rem;
-  font-weight: 600;
+  max-width: 310px;
+  font-family: var(--font-body);
+  font-size: 0.94rem;
+  font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--text-main);
   line-height: 1.45;
@@ -773,12 +818,13 @@ body.mode-cielos #ticket-kicker {
 .intro-king-note {
   position: relative;
   z-index: 2;
-  margin: 2px 0 0;
-  font-size: 0.85rem;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
   font-style: italic;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.015em;
-  color: rgba(255, 227, 148, 0.88);
+  color: rgba(255, 227, 148, 0.92);
   text-wrap: balance;
 }
 
@@ -786,10 +832,11 @@ body.mode-cielos #ticket-kicker {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 9px;
   margin: 2px 0 0;
-  padding: 8px 16px;
+  padding: 9px 16px;
   border-radius: 999px;
+  font-family: var(--font-body);
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-soft);
@@ -808,19 +855,23 @@ body.mode-cielos #ticket-kicker {
 }
 
 /* ==========================================================================
-   Cap. 1 — Behavior Meter (#ch-behavior)
+   Section 2 — Behavior Evaluation Meter (#ch-behavior)
    ========================================================================== */
 
 #ch-behavior {
   justify-content: center;
   gap: 18px;
-  padding-top: calc(64px + env(safe-area-inset-top));
+  padding-top: calc(56px + env(safe-area-inset-top));
   padding-bottom: calc(28px + env(safe-area-inset-bottom));
 }
 
 #behavior-title {
-  font-size: clamp(1.72rem, 7vw, 2.25rem);
-  max-width: 340px;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: clamp(2.05rem, 8.2vw, 2.65rem);
+  line-height: 1.08;
+  letter-spacing: 0em;
+  max-width: 356px;
 }
 
 #behavior-subtitle {
@@ -853,17 +904,17 @@ body.mode-cielos #ticket-kicker {
   display: flex;
   align-items: baseline;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   line-height: 1;
 }
 
 #behavior-pct,
 .behavior-pct {
   font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(3.6rem, 15vw, 5rem);
-  line-height: 0.96;
-  letter-spacing: -0.04em;
+  font-weight: 700;
+  font-size: clamp(4rem, 16vw, 5.25rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   background: linear-gradient(180deg, #fff9e0 14%, var(--gold-bright) 48%, var(--gold-deep) 100%);
   -webkit-background-clip: text;
@@ -874,8 +925,8 @@ body.mode-cielos #ticket-kicker {
 
 .behavior-unit {
   font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(1.5rem, 6vw, 2.05rem);
+  font-weight: 600;
+  font-size: clamp(1.65rem, 6.4vw, 2.2rem);
   color: var(--gold);
   opacity: 0.9;
 }
@@ -949,9 +1000,10 @@ body.mode-cielos #ticket-kicker {
   justify-content: space-between;
   margin-top: -8px;
   padding: 0 2px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -959,9 +1011,10 @@ body.mode-cielos #ticket-kicker {
 #behavior-verdict,
 .behavior-verdict {
   margin: 2px 0 0;
-  max-width: 344px;
+  max-width: 348px;
   padding: 13px 16px;
   border-radius: 16px;
+  font-family: var(--font-body);
   font-size: 0.93rem;
   font-weight: 600;
   line-height: 1.46;
@@ -990,48 +1043,34 @@ body.mode-cielos #ticket-kicker {
 }
 
 /* ==========================================================================
-   Caps. 2–5 — Unified 3D Game HUD Overlays
-   (#ch-box1, #ch-box2, #ch-envelope, #ch-scratch)
+   Section 3 — Ultra-Immersive Minimal 3D Overlay (#ch-3d)
    ========================================================================== */
 
-.game-top,
-.game-bottom {
+#ch-3d {
   position: relative;
-  z-index: 22;
-  width: 100%;
-  display: flex;
+  z-index: 20;
+  min-height: 100vh;
+  min-height: 100dvh;
   flex-direction: column;
+  justify-content: space-between;
   align-items: center;
-  gap: 6px;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
+  padding:
+    calc(28px + env(safe-area-inset-top))
+    20px
+    calc(28px + env(safe-area-inset-bottom));
 }
 
-.game-top {
-  padding: 0 38px;
+#ch-3d.is-active,
+#ch-3d.is-leaving {
+  display: flex;
 }
 
-.game-bottom {
-  gap: 10px;
-  padding-bottom: 4px;
-}
-
-.game-bottom .btn-primary {
-  max-width: 280px;
-  min-height: 50px;
-  border-radius: 999px;
-}
-
-/* Soft full-width edge legibility scrim behind HUD text without obstructing 3D center */
-#ch-box1::before,
-#ch-box2::before,
-#ch-envelope::before,
-#ch-scratch::before,
-#ch-box1::after,
-#ch-box2::after,
-#ch-envelope::after,
-#ch-scratch::after {
+/* Gentle full-width 100vw top & bottom scrims (zero 440px vertical seam) */
+#ch-3d::before,
+#ch-3d::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -1041,169 +1080,143 @@ body.mode-cielos #ticket-kicker {
   z-index: 15;
 }
 
-#ch-box1::before,
-#ch-box2::before,
-#ch-envelope::before,
-#ch-scratch::before {
+#ch-3d::before {
   top: 0;
-  height: 135px;
-  background: linear-gradient(180deg, rgba(6, 10, 24, 0.64) 0%, rgba(6, 10, 24, 0.24) 58%, transparent 100%);
+  height: 128px;
+  background: linear-gradient(180deg, rgba(6, 10, 24, 0.52) 0%, rgba(6, 10, 24, 0.16) 58%, transparent 100%);
 }
 
-#ch-box1::after,
-#ch-box2::after,
-#ch-envelope::after,
-#ch-scratch::after {
+#ch-3d::after {
   bottom: 0;
-  height: 140px;
-  background: linear-gradient(0deg, rgba(6, 10, 24, 0.68) 0%, rgba(6, 10, 24, 0.24) 58%, transparent 100%);
+  height: 124px;
+  background: linear-gradient(0deg, rgba(6, 10, 24, 0.52) 0%, rgba(6, 10, 24, 0.16) 58%, transparent 100%);
 }
 
-.game-top .scene-title,
-#box1-title,
-#box2-title,
-#env-title,
-#scratch-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(1.42rem, 5.9vw, 1.9rem);
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-  text-shadow: 0 6px 22px rgba(0, 0, 0, 0.68);
-}
-
-.game-top .scene-subtitle,
-#box1-subtitle,
-#box2-msg,
-#env-msg,
-#scratch-instruction {
-  margin: 0;
-  max-width: 300px;
-  font-size: 0.86rem;
-  font-weight: 500;
-  line-height: 1.35;
-  color: var(--text-soft);
-  text-wrap: balance;
-  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.76);
-}
-
-.tap-dots {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  pointer-events: none;
-}
-
-.tap-dot {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.16);
-  border: 1.5px solid rgba(245, 200, 91, 0.48);
-  transition: transform 0.32s var(--ease-spring), background 0.28s ease, box-shadow 0.28s ease;
-}
-
-.tap-dot.is-filled {
-  background: var(--gold);
-  border-color: var(--gold-bright);
-  transform: scale(1.25);
-  box-shadow: 0 0 14px rgba(245, 200, 91, 0.85);
-}
-
-.seal-counter {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0;
-  padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: var(--text-soft);
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-border);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-.seal-counter strong {
-  color: var(--gold-bright);
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-}
-
-.scene-hint,
-#box1-hint,
-#box2-hint,
-#env-hint {
-  margin: 0;
-  max-width: 320px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: #f3f6ff;
-  text-wrap: balance;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
-  animation: hintPulse 2.4s ease-in-out infinite;
-}
-
-@keyframes hintPulse {
-  0%, 100% { opacity: 0.74; transform: translateY(0); }
-  50% { opacity: 1; transform: translateY(-2px); }
-}
-
-.scratch-status {
-  margin: 0;
-  min-height: 1.3em;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--gold-bright);
-  letter-spacing: 0.04em;
-  font-variant-numeric: tabular-nums;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
-}
-
-/* ==========================================================================
-   Cap. 6 — CLIMAX: "entre CIELOS" VIP Ticket (#ch-ticket)
-   ========================================================================== */
-
-#ch-ticket {
-  justify-content: flex-start;
-  gap: 8px;
-  padding-top: calc(24px + env(safe-area-inset-top));
-  padding-bottom: calc(16px + env(safe-area-inset-bottom));
-}
-
-#ch-ticket .chapter-header {
-  gap: 5px;
-  max-width: 100%;
-  padding: 0 22px;
-}
-
-#ch-ticket #ticket-kicker {
-  padding: 4px 10px;
-  font-size: clamp(0.52rem, 2.35vw, 0.62rem);
-  letter-spacing: 0.09em;
-  white-space: nowrap;
-}
-
-.ticket-header {
+.immersive-top {
+  position: relative;
+  z-index: 22;
+  width: 100%;
+  max-width: 390px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
+  padding: 0 42px;
+  pointer-events: none;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.45s var(--ease-out), transform 0.45s var(--ease-out);
+}
+
+.immersive-top.is-fading {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.immersive-top.is-quiet {
+  opacity: 0.55;
+  transform: translateY(-2px);
+}
+
+.immersive-title,
+#scene3d-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: clamp(1.75rem, 6.2vw, 2.35rem);
+  line-height: 1.1;
+  letter-spacing: 0.015em;
+  color: #f8faff;
+  text-wrap: balance;
+  text-shadow:
+    0 6px 24px rgba(3, 6, 18, 0.78),
+    0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.immersive-sub,
+#scene3d-sub {
+  margin: 0;
+  max-width: 300px;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: rgba(210, 220, 245, 0.88);
+  text-wrap: balance;
+  text-shadow: 0 3px 16px rgba(3, 6, 18, 0.84);
+}
+
+.immersive-bottom {
+  position: relative;
+  z-index: 22;
+  width: 100%;
+  min-height: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 4px;
+  pointer-events: none;
+}
+
+#btn-flip {
+  pointer-events: auto;
+  width: auto;
+  min-width: 210px;
+  max-width: 280px;
+  min-height: 50px;
+  padding: 12px 28px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  animation: flipReveal 0.48s var(--ease-out) both;
+}
+
+@keyframes flipReveal {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ==========================================================================
+   Section 4 — Finale: "entre CIELOS" VIP Ticket (#ch-ticket)
+   ========================================================================== */
+
+#ch-ticket {
+  justify-content: center;
+  gap: 11px;
+  padding-top: calc(24px + env(safe-area-inset-top));
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+
+#ch-ticket .chapter-header {
+  gap: 6px;
+  max-width: 100%;
+  padding: 0 28px;
+}
+
+#ch-ticket #ticket-kicker {
+  padding: 5px 12px;
+  font-size: clamp(0.56rem, 2.35vw, 0.66rem);
+  letter-spacing: 0.13em;
+  white-space: nowrap;
 }
 
 #ticket-greeting {
   margin: 0;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(1.38rem, 5.8vw, 1.82rem);
-  line-height: 1.12;
-  letter-spacing: -0.025em;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: clamp(1.7rem, 7vw, 2.2rem);
+  line-height: 1.08;
+  letter-spacing: 0em;
   text-wrap: balance;
   color: #ffffff;
   text-shadow: 0 6px 24px rgba(5, 22, 62, 0.72);
@@ -1264,16 +1277,16 @@ body.mode-cielos #ticket-kicker {
     );
 }
 
-/* Top Full-Bleed "entre CIELOS" Cover Banner */
+/* Full-bleed "entre CIELOS" Cover Banner */
 .ticket-hero {
   position: relative;
   width: 100%;
-  height: 140px;
+  height: 158px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 11px 14px 10px;
+  padding: 12px 15px 11px;
   background: linear-gradient(135deg, #1a65c2 0%, #0d2b63 100%);
 }
 
@@ -1288,7 +1301,6 @@ body.mode-cielos #ticket-kicker {
   filter: saturate(1.06) contrast(1.04);
 }
 
-/* Rich cinematic gradient scrim preserving the blue sky & walking silhouette */
 .ticket-hero::after {
   content: "";
   position: absolute;
@@ -1299,7 +1311,7 @@ body.mode-cielos #ticket-kicker {
     radial-gradient(ellipse 68% 82% at 10% 100%, rgba(5, 16, 44, 0.84) 0%, transparent 72%),
     linear-gradient(
       180deg,
-      rgba(5, 18, 48, 0.56) 0%,
+      rgba(5, 18, 48, 0.54) 0%,
       rgba(8, 28, 68, 0.1) 40%,
       rgba(6, 18, 46, 0.42) 68%,
       rgba(8, 22, 54, 0.96) 100%
@@ -1332,11 +1344,12 @@ body.mode-cielos #ticket-kicker {
 .ticket-badge {
   display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
+  padding: 4px 11px;
   border-radius: 999px;
+  font-family: var(--font-display);
   font-size: 0.62rem;
-  font-weight: 800;
-  letter-spacing: 0.11em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #fff8de;
   background: rgba(6, 18, 46, 0.58);
@@ -1357,7 +1370,6 @@ body.mode-cielos #ticket-kicker {
   border: 1px solid rgba(245, 200, 91, 0.5);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  font-size: 0.92rem;
   line-height: 1;
 }
 
@@ -1369,25 +1381,26 @@ body.mode-cielos #ticket-kicker {
 .ticket-hero-bottom {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
 .ticket-artist {
   margin: 0;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: clamp(1.48rem, 6.2vw, 1.78rem);
-  line-height: 1.02;
-  letter-spacing: 0.015em;
+  font-size: clamp(1.62rem, 6.6vw, 1.96rem);
+  line-height: 1.04;
+  letter-spacing: 0.04em;
   color: #ffffff;
   text-shadow: 0 3px 16px rgba(4, 12, 34, 0.92);
 }
 
 .ticket-album {
   margin: 0;
+  font-family: var(--font-display);
   font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.13em;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--cielos-bright);
   text-shadow: 0 2px 10px rgba(4, 12, 34, 0.9);
@@ -1397,17 +1410,17 @@ body.mode-cielos #ticket-kicker {
 .ticket-body {
   position: relative;
   z-index: 3;
-  padding: 10px 14px 11px;
+  padding: 13px 15px 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 11px;
 }
 
-/* 2×2 Metadata Grid */
+/* 2x2 Metadata Grid */
 .ticket-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px 12px;
+  gap: 9px 14px;
 }
 
 .ticket-meta {
@@ -1418,19 +1431,21 @@ body.mode-cielos #ticket-kicker {
 }
 
 .ticket-meta-label {
+  font-family: var(--font-display);
   font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--cielos-sky);
   opacity: 0.9;
 }
 
 .ticket-meta-value {
-  font-size: 0.86rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
   color: #f8fbff;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1440,34 +1455,37 @@ body.mode-cielos #ticket-kicker {
   color: var(--gold-bright);
 }
 
-/* Embedded Mini Music Player (.ticket-player) */
+/* Single-Row Exclusive Music Player Bar (.ticket-player) */
 .ticket-player {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 9px 11px;
-  border-radius: 14px;
-  background: rgba(18, 48, 108, 0.36);
-  border: 1px solid rgba(114, 196, 255, 0.28);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 10px 13px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, rgba(20, 56, 124, 0.44) 0%, rgba(10, 28, 72, 0.56) 100%);
+  border: 1px solid rgba(114, 196, 255, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 6px 18px rgba(4, 14, 38, 0.28);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .player-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   width: 100%;
 }
 
 .player-play {
   flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 0.86rem;
   line-height: 1;
   color: #091734;
   background: linear-gradient(135deg, var(--cielos-bright) 0%, var(--cielos-sky) 56%, var(--gold) 100%);
@@ -1488,36 +1506,40 @@ body.mode-cielos #ticket-kicker {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
-#player-track-title {
-  font-size: 0.82rem;
-  font-weight: 800;
+#player-track-title,
+.player-title {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.2;
+  line-height: 1.18;
 }
 
 .player-sub {
-  font-size: 0.65rem;
-  font-weight: 600;
-  color: rgba(191, 228, 255, 0.82);
+  font-family: var(--font-body);
+  font-size: 0.69rem;
+  font-weight: 500;
+  color: rgba(191, 228, 255, 0.84);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   line-height: 1.2;
 }
 
-/* Animated Equalizer Bars */
+/* Animated 4-Bar Equalizer */
 .player-eq {
   flex: 0 0 auto;
   display: flex;
   align-items: flex-end;
-  gap: 2.5px;
-  height: 16px;
+  gap: 3px;
+  height: 18px;
   padding-right: 2px;
 }
 
@@ -1543,50 +1565,10 @@ body.mode-cielos #ticket-kicker {
 
 @keyframes eqBounce {
   0% { height: 4px; }
-  100% { height: 15px; }
+  100% { height: 17px; }
 }
 
-/* 3 Compact Track Selector Pills */
-.player-pills {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-}
-
-button.track-pill {
-  min-height: 27px;
-  padding: 4px 6px;
-  border-radius: 999px;
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  color: rgba(210, 232, 255, 0.86);
-  background: rgba(6, 18, 46, 0.52);
-  border: 1px solid rgba(114, 196, 255, 0.2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.18s var(--ease-spring);
-}
-
-button.track-pill:hover {
-  border-color: rgba(114, 196, 255, 0.55);
-  color: #ffffff;
-}
-
-button.track-pill:active {
-  transform: scale(0.95);
-}
-
-button.track-pill.is-active {
-  color: #0b1838;
-  background: linear-gradient(135deg, var(--cielos-bright) 0%, var(--cielos-sky) 65%, var(--gold-bright) 100%);
-  border-color: rgba(255, 255, 255, 0.65);
-  box-shadow: 0 3px 10px rgba(114, 196, 255, 0.3);
-}
-
-/* Perforated Ticket Divider with Self-Aligning Side Notches */
+/* Perforated Ticket Divider with Side Notches */
 .ticket-divider {
   position: relative;
   height: 1px;
@@ -1609,24 +1591,29 @@ button.track-pill.is-active {
 }
 
 .ticket-divider::before {
-  left: -24px;
+  left: -25px;
 }
 
 .ticket-divider::after {
-  right: -24px;
+  right: -25px;
 }
 
 /* QR Lock Notice & Personal Dedication */
 .ticket-qr-lock {
-  padding: 6px 9px;
-  border-radius: 10px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  line-height: 1.32;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.34;
   color: var(--cielos-bright);
   background: rgba(114, 196, 255, 0.1);
   border: 1px solid rgba(114, 196, 255, 0.24);
-  text-align: center;
+  text-align: left;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -1634,9 +1621,10 @@ button.track-pill.is-active {
 #ticket-dedication,
 .ticket-dedication {
   margin: 0;
-  font-size: 0.74rem;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
   font-weight: 500;
-  line-height: 1.34;
+  line-height: 1.38;
   color: var(--text-soft);
   text-align: center;
   text-wrap: balance;
@@ -1645,7 +1633,7 @@ button.track-pill.is-active {
 /* Compact 4-Column Countdown Bar */
 .countdown-card {
   width: 100%;
-  padding: 8px 11px 7px;
+  padding: 9px 12px 8px;
   border-radius: var(--radius-md);
   background: rgba(8, 24, 62, 0.62);
   border: 1px solid rgba(114, 196, 255, 0.28);
@@ -1654,17 +1642,7 @@ button.track-pill.is-active {
   -webkit-backdrop-filter: blur(14px);
   display: flex;
   flex-direction: column;
-  gap: 5px;
-}
-
-.countdown-title {
-  margin: 0;
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--cielos-bright);
-  opacity: 0.9;
+  gap: 6px;
 }
 
 .countdown-grid {
@@ -1678,7 +1656,7 @@ button.track-pill.is-active {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 5px 4px;
+  padding: 6px 4px;
   border-radius: 10px;
   background: rgba(6, 18, 46, 0.62);
   border: 1px solid rgba(114, 196, 255, 0.22);
@@ -1686,18 +1664,20 @@ button.track-pill.is-active {
 
 .cd-value {
   font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1.18rem;
+  font-weight: 700;
+  font-size: 1.24rem;
   line-height: 1.05;
+  letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
   color: var(--gold-bright);
 }
 
 .cd-label {
   margin-top: 2px;
-  font-size: 0.56rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-family: var(--font-display);
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: rgba(191, 228, 255, 0.78);
 }
@@ -1705,9 +1685,10 @@ button.track-pill.is-active {
 #cd-note,
 .countdown-note {
   margin: 0;
-  font-size: 0.66rem;
+  font-family: var(--font-body);
+  font-size: 0.68rem;
   font-weight: 500;
-  color: rgba(210, 224, 252, 0.8);
+  color: rgba(210, 224, 252, 0.82);
 }
 
 /* Ticket Bottom CTAs */
@@ -1715,19 +1696,19 @@ button.track-pill.is-active {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
 }
 
 .ticket-actions .btn-primary,
 .ticket-actions .btn-secondary {
-  min-height: 44px;
-  padding: 10px 14px;
-  font-size: 0.88rem;
+  min-height: 45px;
+  padding: 10px 16px;
+  font-size: 0.9rem;
   border-radius: 13px;
 }
 
 /* ==========================================================================
-   Responsive Tuning (Compact & Larger Screens)
+   Responsive Tuning (Compact Mobile & Short Laptop Desktop)
    ========================================================================== */
 
 @media (max-width: 374px) {
@@ -1745,11 +1726,12 @@ button.track-pill.is-active {
   }
 
   .ticket-hero {
-    height: 144px;
+    height: 142px;
   }
 
   .ticket-body {
     padding: 11px 13px 12px;
+    gap: 9px;
   }
 
   .ticket-divider::before {
@@ -1759,28 +1741,24 @@ button.track-pill.is-active {
   .ticket-divider::after {
     right: -23px;
   }
-
-  button.track-pill {
-    font-size: 0.58rem;
-    padding: 4px 4px;
-  }
 }
 
+/* Laptop / short landscape viewports (e.g. 1262x648): zero scrollbars */
 @media (max-height: 760px) {
   #ch-intro {
     gap: 12px;
-    padding-top: calc(22px + env(safe-area-inset-top));
-    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+    padding-top: calc(20px + env(safe-area-inset-top));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
 
   .intro-card {
-    padding: 26px 24px 22px;
+    padding: 24px 24px 20px;
     gap: 8px;
   }
 
   .intro-crest {
-    width: 76px;
-    height: 76px;
+    width: 74px;
+    height: 74px;
     margin-bottom: 2px;
   }
 
@@ -1795,7 +1773,7 @@ button.track-pill.is-active {
 
   #intro-title,
   .intro-title {
-    font-size: clamp(1.95rem, 6vw, 2.45rem);
+    font-size: clamp(2.15rem, 6.2vw, 2.75rem);
   }
 
   .intro-divider {
@@ -1803,7 +1781,7 @@ button.track-pill.is-active {
   }
 
   .sound-callout {
-    padding: 6px 14px;
+    padding: 7px 14px;
     font-size: 0.74rem;
   }
 
@@ -1812,35 +1790,116 @@ button.track-pill.is-active {
   }
 
   #ch-behavior {
-    gap: 13px;
-    padding-top: calc(24px + env(safe-area-inset-top));
-    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+    gap: 12px;
+    padding-top: calc(22px + env(safe-area-inset-top));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  #behavior-title {
+    font-size: clamp(1.85rem, 5.4vw, 2.28rem);
   }
 
   .behavior-meter {
-    padding: 20px 20px 16px;
+    padding: 18px 20px 15px;
     gap: 12px;
+  }
+
+  #behavior-pct,
+  .behavior-pct {
+    font-size: clamp(3.3rem, 11vw, 4.3rem);
   }
 
   #behavior-verdict,
   .behavior-verdict {
     padding: 10px 14px;
-    font-size: 0.88rem;
+    font-size: 0.86rem;
   }
 
   #btn-behavior-next {
     min-height: 46px;
   }
-}
 
-@media (min-height: 820px) {
   #ch-ticket {
-    justify-content: center;
-    gap: 10px;
+    gap: 7px;
+    padding-top: calc(14px + env(safe-area-inset-top));
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+
+  #ch-ticket .chapter-header {
+    gap: 3px;
+  }
+
+  #ticket-greeting {
+    font-size: clamp(1.42rem, 4.2vw, 1.75rem);
   }
 
   .ticket-hero {
-    height: 146px;
+    height: 112px;
+    padding: 9px 13px 8px;
+  }
+
+  .ticket-artist {
+    font-size: 1.48rem;
+  }
+
+  .ticket-body {
+    padding: 9px 13px 10px;
+    gap: 7px;
+  }
+
+  .ticket-grid {
+    gap: 5px 12px;
+  }
+
+  .ticket-player {
+    padding: 7px 11px;
+  }
+
+  .player-play {
+    width: 34px;
+    height: 34px;
+  }
+
+  .ticket-qr-lock {
+    padding: 6px 9px;
+    font-size: 0.68rem;
+  }
+
+  #ticket-dedication,
+  .ticket-dedication {
+    font-size: 0.72rem;
+  }
+
+  .ticket-divider::before {
+    left: -23px;
+  }
+
+  .ticket-divider::after {
+    right: -23px;
+  }
+
+  .countdown-card {
+    padding: 6px 10px;
+    gap: 4px;
+  }
+
+  .cd-box {
+    padding: 4px 4px;
+  }
+
+  .cd-value {
+    font-size: 1.08rem;
+  }
+
+  .ticket-actions {
+    gap: 6px;
+  }
+
+  .ticket-actions .btn-primary,
+  .ticket-actions .btn-secondary {
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 0.86rem;
   }
 }
 

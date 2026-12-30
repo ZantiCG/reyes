@@ -3,17 +3,20 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 const TWO_PI = Math.PI * 2;
 const DRAG_THRESHOLD_PX = 10;
 const SWIPE_UP_THRESHOLD_PX = 38;
-const SWIPE_HORIZ_THRESHOLD_PX = 58;
 
-// Canonical dimensions shared across nested Russian-doll instances
+// Canonical dimensions shared across the single continuous 3D object tree
 const BOX2_SIZE = 1.62;
 const ENV_W = 3.20;
 const ENV_H = 2.08;
-const ENV_CARD_W = 2.48;
-const ENV_CARD_H = 1.54;
+const ENV_DEPTH = 0.172; // z spans [-0.086, +0.086] -> hermetic side & bottom walls
+const ENV_WALL_T = 0.024;
+const ENV_INNER_CARD_SCALE = 0.78;
 const SCRATCH_CARD_W = 3.10;
 const SCRATCH_CARD_H = 2.00;
 const SCRATCH_CARD_DEPTH = 0.092;
+
+const FONT_DISPLAY = '"Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
+const FONT_BODY = '"Plus Jakarta Sans", "Outfit", system-ui, sans-serif';
 
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
@@ -27,16 +30,16 @@ function easeOutCubic(t) {
   return 1 - Math.pow(1 - clamp(t, 0, 1), 3);
 }
 
+function easeInOutCubic(t) {
+  const x = clamp(t, 0, 1);
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+}
+
 function easeOutBack(t) {
   const c1 = 1.70158;
   const c3 = c1 + 1;
   const x = clamp(t, 0, 1);
   return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
-}
-
-function easeInOutCubic(t) {
-  const x = clamp(t, 0, 1);
-  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
 function dampAngle(current, target, lambda, dt) {
@@ -100,6 +103,253 @@ function drawRoundedRectPath(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+function drawTrackedText(ctx, text, cx, cy, tracking = 0) {
+  if (!tracking) {
+    ctx.fillText(text, cx, cy);
+    return;
+  }
+  const chars = Array.from(text);
+  let totalW = 0;
+  const widths = chars.map((ch) => {
+    const w = ctx.measureText(ch).width;
+    totalW += w;
+    return w;
+  });
+  totalW += tracking * Math.max(0, chars.length - 1);
+  let cursor = cx - totalW / 2;
+  const prevAlign = ctx.textAlign;
+  ctx.textAlign = 'left';
+  for (let i = 0; i < chars.length; i++) {
+    ctx.fillText(chars[i], cursor, cy);
+    cursor += widths[i] + tracking;
+  }
+  ctx.textAlign = prevAlign;
+}
+
+function drawFourPointStar(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const rr = i % 2 === 0 ? r : r * 0.3;
+    const a = (i * Math.PI) / 4;
+    const px = x + Math.cos(a) * rr;
+    const py = y + Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Draws crisp vector icon representing a 3D flip arrow (two curved arcs + arrowheads).
+ */
+function drawFlipArrowIcon(ctx, cx, cy, r, strokeColor) {
+  ctx.save();
+  ctx.strokeStyle = strokeColor;
+  ctx.fillStyle = strokeColor;
+  ctx.lineWidth = Math.max(4, r * 0.14);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Top curved arc (left -> right)
+  const startTop = Math.PI * 1.16;
+  const endTop = Math.PI * 1.88;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.68, startTop, endTop, false);
+  ctx.stroke();
+
+  // Arrowhead at endTop
+  const tx = cx + Math.cos(endTop) * r * 0.68;
+  const ty = cy + Math.sin(endTop) * r * 0.68;
+  const angTop = endTop + Math.PI / 2;
+  drawArrowHead(ctx, tx, ty, angTop, r * 0.28);
+
+  // Bottom curved arc (right -> left)
+  const startBot = Math.PI * 0.16;
+  const endBot = Math.PI * 0.88;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.68, startBot, endBot, false);
+  ctx.stroke();
+
+  // Arrowhead at endBot
+  const bx = cx + Math.cos(endBot) * r * 0.68;
+  const by = cy + Math.sin(endBot) * r * 0.68;
+  const angBot = endBot + Math.PI / 2;
+  drawArrowHead(ctx, bx, by, angBot, r * 0.28);
+
+  ctx.restore();
+}
+
+function drawArrowHead(ctx, x, y, angle, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(size * 0.55, 0);
+  ctx.lineTo(-size * 0.55, -size * 0.48);
+  ctx.lineTo(-size * 0.30, 0);
+  ctx.lineTo(-size * 0.55, size * 0.48);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Draws refined minimalist royal vector emblem for each King:
+ *  - Melchor: Royal Crown & Gold Treasure Chest (symbol of Gold) + M crest
+ *  - Gaspar: Hanging Censer / Incense Vessel with rising wisps (symbol of Frankincense) + G crest
+ */
+function drawKingEmblem(ctx, cx, cy, scale, king, primaryColor, accentColor, showCrest = true) {
+  const isMelchor = String(king || '').toLowerCase() === 'melchor';
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Delicate halo ring behind emblem
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 56, 0, TWO_PI);
+  ctx.stroke();
+
+  ctx.strokeStyle = primaryColor;
+  ctx.fillStyle = primaryColor;
+
+  if (isMelchor) {
+    // --- MELCHOR: Royal Crown (top) + Treasure Chest (bottom) ---
+    // Crown base
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.moveTo(-24, -12);
+    ctx.lineTo(-30, -34);
+    ctx.lineTo(-12, -22);
+    ctx.lineTo(0, -40);
+    ctx.lineTo(12, -22);
+    ctx.lineTo(30, -34);
+    ctx.lineTo(24, -12);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Crown jewel dots
+    for (const [jx, jy, jr] of [[-30, -37, 3.2], [0, -43, 3.8], [30, -37, 3.2]]) {
+      ctx.beginPath();
+      ctx.arc(jx, jy, jr, 0, TWO_PI);
+      ctx.fill();
+    }
+
+    // Chest lid (arched top)
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(-28, 12);
+    ctx.quadraticCurveTo(-28, -2, -14, -2);
+    ctx.lineTo(14, -2);
+    ctx.quadraticCurveTo(28, -2, 28, 12);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Chest body
+    ctx.beginPath();
+    ctx.rect(-28, 12, 56, 26);
+    ctx.stroke();
+
+    // Vertical brass bands
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-14, -2);
+    ctx.lineTo(-14, 38);
+    ctx.moveTo(14, -2);
+    ctx.lineTo(14, 38);
+    ctx.stroke();
+
+    // Central diamond clasp
+    ctx.beginPath();
+    ctx.moveTo(0, 6);
+    ctx.lineTo(7, 13);
+    ctx.lineTo(0, 20);
+    ctx.lineTo(-7, 13);
+    ctx.closePath();
+    ctx.fill();
+
+    if (showCrest) {
+      ctx.font = `700 18px ${FONT_DISPLAY}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('M', 0, 72);
+    }
+  } else {
+    // --- GASPAR: Incense Censer / Vessel with rising wisps & Star ---
+    // Top Bethlehem 4-point star
+    drawFourPointStar(ctx, 0, -40, 9.5, primaryColor);
+
+    // Rising delicate incense wisps
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-12, -8);
+    ctx.bezierCurveTo(-18, -16, -6, -24, -12, -32);
+    ctx.moveTo(0, -10);
+    ctx.bezierCurveTo(6, -18, -6, -25, 0, -33);
+    ctx.moveTo(12, -8);
+    ctx.bezierCurveTo(6, -16, 18, -24, 12, -32);
+    ctx.stroke();
+
+    // Conical pierced lid dome
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(-24, 6);
+    ctx.quadraticCurveTo(-14, -10, 0, -12);
+    ctx.quadraticCurveTo(14, -10, 24, 6);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Vessel bowl rim & curved basin
+    ctx.beginPath();
+    ctx.moveTo(-28, 8);
+    ctx.lineTo(28, 8);
+    ctx.quadraticCurveTo(24, 28, 0, 30);
+    ctx.quadraticCurveTo(-24, 28, -28, 8);
+    ctx.stroke();
+
+    // Decorative filigree dots along lid
+    for (const dx of [-10, 0, 10]) {
+      ctx.beginPath();
+      ctx.arc(dx, 0, 2.2, 0, TWO_PI);
+      ctx.fill();
+    }
+
+    // Chalice stem & pedestal foot
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 30);
+    ctx.lineTo(0, 39);
+    ctx.moveTo(-15, 41);
+    ctx.quadraticCurveTo(0, 36, 15, 41);
+    ctx.stroke();
+
+    // Subtle side handles
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.arc(-28, 15, 5.5, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(28, 15, 5.5, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.stroke();
+
+    if (showCrest) {
+      ctx.font = `700 18px ${FONT_DISPLAY}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('G', 0, 72);
+    }
+  }
+
+  ctx.restore();
+}
+
 // =========================================================================
 // Procedural High-Resolution PBR Textures & Studio Environment Map
 // =========================================================================
@@ -108,7 +358,6 @@ function createStudioEnvMap(renderer) {
   const c = createCanvas(512, 256);
   const ctx = c.getContext('2d');
 
-  // Deep midnight-royal backdrop with warm-to-celestial horizon
   const bg = ctx.createLinearGradient(0, 0, 0, 256);
   bg.addColorStop(0.0, '#10244a');
   bg.addColorStop(0.35, '#1d325e');
@@ -118,7 +367,6 @@ function createStudioEnvMap(renderer) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Overhead warm champagne softbox
   const topBox = ctx.createRadialGradient(210, 48, 8, 210, 48, 120);
   topBox.addColorStop(0, 'rgba(255, 244, 212, 1.0)');
   topBox.addColorStop(0.35, 'rgba(255, 216, 145, 0.72)');
@@ -126,7 +374,6 @@ function createStudioEnvMap(renderer) {
   ctx.fillStyle = topBox;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Cool celestial sky-blue rim strip (entre CIELOS accent)
   const rim = ctx.createRadialGradient(410, 96, 6, 410, 96, 115);
   rim.addColorStop(0, 'rgba(195, 236, 255, 1.0)');
   rim.addColorStop(0.4, 'rgba(105, 198, 255, 0.65)');
@@ -134,7 +381,6 @@ function createStudioEnvMap(renderer) {
   ctx.fillStyle = rim;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Crisp studio vertical light strips for metallic reflections
   ctx.fillStyle = 'rgba(255, 246, 224, 0.85)';
   ctx.fillRect(88, 28, 18, 110);
   ctx.fillStyle = 'rgba(165, 225, 255, 0.8)';
@@ -142,7 +388,6 @@ function createStudioEnvMap(renderer) {
   ctx.fillStyle = 'rgba(255, 218, 152, 0.55)';
   ctx.fillRect(18, 118, 476, 10);
 
-  // Warm floor bounce
   const bounce = ctx.createRadialGradient(256, 220, 10, 256, 220, 160);
   bounce.addColorStop(0, 'rgba(245, 188, 105, 0.36)');
   bounce.addColorStop(1, 'rgba(120, 60, 40, 0.0)');
@@ -186,19 +431,7 @@ function createSparkTexture() {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 64);
 
-  // Subtle 4-point star flare
-  ctx.fillStyle = 'rgba(255,255,255,0.95)';
-  ctx.beginPath();
-  for (let i = 0; i < 8; i++) {
-    const r = i % 2 === 0 ? 30 : 6;
-    const a = (i * Math.PI) / 4;
-    const x = 32 + Math.cos(a) * r;
-    const y = 32 + Math.sin(a) * r;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-  ctx.fill();
+  drawFourPointStar(ctx, 32, 32, 30, 'rgba(255,255,255,0.95)');
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -225,7 +458,6 @@ function createRoyalPaperTextures() {
   const bmp = createCanvas(size, size);
   const bctx = bmp.getContext('2d');
 
-  // Uniform deep royal crimson base (zero tile seams)
   cctx.fillStyle = '#730f25';
   cctx.fillRect(0, 0, size, size);
 
@@ -245,7 +477,6 @@ function createRoyalPaperTextures() {
     bctx.fillRect(x, 0, 1, size);
   }
 
-  // Embossed royal diamond micro-pattern
   cctx.strokeStyle = 'rgba(244, 198, 104, 0.085)';
   cctx.lineWidth = 1;
   bctx.strokeStyle = 'rgba(210, 210, 210, 0.16)';
@@ -346,10 +577,8 @@ function createBrushedGoldBumpTexture() {
   return tex;
 }
 
-function createGiftTagTexture(profile) {
-  const c = createCanvas(512, 300);
-  const ctx = c.getContext('2d');
-
+function paintGiftTagCanvas(canvas, profile) {
+  const ctx = canvas.getContext('2d');
   const bg = ctx.createLinearGradient(0, 0, 512, 300);
   bg.addColorStop(0, '#fffaf0');
   bg.addColorStop(0.5, '#f6ecda');
@@ -359,7 +588,7 @@ function createGiftTagTexture(profile) {
 
   for (let i = 0; i < 650; i++) {
     ctx.fillStyle = i % 2 === 0 ? 'rgba(180,145,88,0.05)' : 'rgba(255,255,255,0.16)';
-    ctx.fillRect(Math.random() * 512, Math.random() * 300, 3, 1);
+    ctx.fillRect(((i * 97) % 512), ((i * 131) % 300), 3, 1);
   }
 
   ctx.strokeStyle = '#c99330';
@@ -378,15 +607,16 @@ function createGiftTagTexture(profile) {
   ctx.arc(62, 150, 10, 0, TWO_PI);
   ctx.fill();
 
+  // Crisp vector royal crown mark
   ctx.fillStyle = '#c68d26';
   ctx.beginPath();
-  ctx.moveTo(256, 86);
+  ctx.moveTo(254, 86);
   ctx.lineTo(240, 62);
   ctx.lineTo(256, 70);
-  ctx.lineTo(272, 52);
-  ctx.lineTo(288, 70);
-  ctx.lineTo(304, 62);
-  ctx.lineTo(288, 86);
+  ctx.lineTo(274, 52);
+  ctx.lineTo(292, 70);
+  ctx.lineTo(308, 62);
+  ctx.lineTo(294, 86);
   ctx.closePath();
   ctx.fill();
 
@@ -396,12 +626,12 @@ function createGiftTagTexture(profile) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#8d6424';
-  ctx.font = '700 26px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('PARA:', 274, 122);
+  ctx.font = `700 22px ${FONT_BODY}`;
+  drawTrackedText(ctx, 'PARA:', 274, 120, 4);
 
   ctx.fillStyle = '#2d0c18';
-  ctx.font = '800 56px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(name, 274, 174, 340);
+  ctx.font = `700 58px ${FONT_DISPLAY}`;
+  ctx.fillText(name, 274, 172, 340);
 
   ctx.strokeStyle = 'rgba(198,141,38,0.6)';
   ctx.lineWidth = 2;
@@ -411,13 +641,8 @@ function createGiftTagTexture(profile) {
   ctx.stroke();
 
   ctx.fillStyle = '#6f4c1a';
-  ctx.font = '700 26px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(`DE: ${king}`, 274, 240);
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+  ctx.font = `600 24px ${FONT_BODY}`;
+  drawTrackedText(ctx, `DE: ${king}`, 274, 240, 3);
 }
 
 function createMirroredObsidianTexture() {
@@ -448,7 +673,6 @@ function createMirroredObsidianTexture() {
   ctx.fillRect(-260, -size, 520, size * 2);
   ctx.restore();
 
-  // Deterministic cloud wisps so Box 1 preview and Box 2 look 100% identical!
   for (let i = 0; i < 16; i++) {
     const cx = ((i * 137 + 41) % size);
     const cy = ((i * 199 + 73) % size);
@@ -502,7 +726,7 @@ function createSealMedallionTexture(labelNum) {
   ctx.arc(128, 128, 92, 0, TWO_PI);
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(8, 26, 52, 0.85)';
+  ctx.fillStyle = 'rgba(8, 26, 52, 0.88)';
   ctx.beginPath();
   ctx.arc(128, 128, 84, 0, TWO_PI);
   ctx.fill();
@@ -510,8 +734,8 @@ function createSealMedallionTexture(labelNum) {
   ctx.fillStyle = '#ffe28e';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '800 92px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(String(labelNum), 128, 134);
+  ctx.font = `700 94px ${FONT_DISPLAY}`;
+  ctx.fillText(String(labelNum), 128, 132);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -636,22 +860,23 @@ function createWaxSealTexture(initial) {
 }
 
 // =========================================================================
-// High-Res 1024×640 Canvases for Scratch Card (Preview + Interactive 3D)
+// High-Res 1024x640 Scratch Card Canvas Art (ZERO emojis, Outfit typography)
 // =========================================================================
 
-function drawFrontUnderCanvas(w, h) {
-  const c = createCanvas(w, h);
+function paintFrontUnderCanvas(c) {
+  const w = c.width;
+  const h = c.height;
   const ctx = c.getContext('2d');
 
   // Deep royal obsidian-velvet backdrop
   const bg = ctx.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0.0, '#13162b');
-  bg.addColorStop(0.45, '#1d1c36');
-  bg.addColorStop(1.0, '#0d1020');
+  bg.addColorStop(0.0, '#12152a');
+  bg.addColorStop(0.5, '#1b1b34');
+  bg.addColorStop(1.0, '#0c0f1f');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle warm champagne ambient glow behind center text
+  // Warm champagne center glow
   const glow = ctx.createRadialGradient(w * 0.5, h * 0.48, 20, w * 0.5, h * 0.48, w * 0.46);
   glow.addColorStop(0.0, 'rgba(245, 196, 81, 0.16)');
   glow.addColorStop(0.6, 'rgba(212, 148, 34, 0.05)');
@@ -659,59 +884,62 @@ function drawFrontUnderCanvas(w, h) {
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
 
-  // Refined double gold pinstripe frame
-  ctx.strokeStyle = 'rgba(245, 196, 81, 0.48)';
+  // Double gold pinstripe frame
+  ctx.strokeStyle = 'rgba(245, 196, 81, 0.50)';
   ctx.lineWidth = 4;
   ctx.strokeRect(28, 28, w - 56, h - 56);
   ctx.strokeStyle = 'rgba(255, 232, 160, 0.22)';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(42, 42, w - 84, h - 84);
 
-  // Subtle circular gold ring badge holding 🔄
-  const iconY = h * 0.36;
-  ctx.strokeStyle = 'rgba(255, 224, 136, 0.52)';
-  ctx.fillStyle = 'rgba(255, 214, 110, 0.09)';
+  // Corner 4-point gold stars
+  drawFourPointStar(ctx, 64, 64, 10, 'rgba(255, 224, 136, 0.65)');
+  drawFourPointStar(ctx, w - 64, 64, 10, 'rgba(255, 224, 136, 0.65)');
+  drawFourPointStar(ctx, 64, h - 64, 10, 'rgba(255, 224, 136, 0.65)');
+  drawFourPointStar(ctx, w - 64, h - 64, 10, 'rgba(255, 224, 136, 0.65)');
+
+  // Circular gold medallion holding pure vector flip-arrow icon (NO emoji)
+  const iconY = h * 0.365;
+  ctx.strokeStyle = 'rgba(255, 224, 136, 0.55)';
+  ctx.fillStyle = 'rgba(255, 214, 110, 0.08)';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.arc(w * 0.5, iconY, 62, 0, TWO_PI);
+  ctx.arc(w * 0.5, iconY, 64, 0, TWO_PI);
   ctx.fill();
   ctx.stroke();
 
+  drawFlipArrowIcon(ctx, w * 0.5, iconY, 44, '#FFE59B');
+
+  // Clean Outfit typography: strictly "Cara incorrecta"
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 66px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
-  ctx.fillText('🔄', w * 0.5, iconY + 4);
-
-  // Bold refined typography — strictly ONLY "Cara incorrecta"
   ctx.fillStyle = '#FFE9A8';
-  ctx.font = '800 78px "Syne", "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('Cara incorrecta', w * 0.5, h * 0.65, w - 120);
-
-  return c;
+  ctx.font = `600 84px ${FONT_DISPLAY}`;
+  ctx.fillText('Cara incorrecta', w * 0.5, h * 0.665, w - 120);
 }
 
-function drawBackUnderCanvas(w, h) {
-  const c = createCanvas(w, h);
+function paintBackUnderCanvas(c) {
+  const w = c.width;
+  const h = c.height;
   const ctx = c.getContext('2d');
 
-  // Luminous sky-blue & celestial gold entre CIELOS backdrop
+  // Luminous cobalt-sky & celestial gold entre CIELOS backdrop
   const bg = ctx.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0.0, '#0a2550');
-  bg.addColorStop(0.32, '#14518c');
-  bg.addColorStop(0.68, '#3f9fe0');
-  bg.addColorStop(1.0, '#133a6b');
+  bg.addColorStop(0.0, '#09224b');
+  bg.addColorStop(0.32, '#134d89');
+  bg.addColorStop(0.68, '#3b9be0');
+  bg.addColorStop(1.0, '#103566');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Soft celestial sunbeam glow
   const sun = ctx.createRadialGradient(w * 0.5, h * 0.42, 16, w * 0.5, h * 0.42, w * 0.52);
-  sun.addColorStop(0.0, 'rgba(255, 248, 220, 0.42)');
+  sun.addColorStop(0.0, 'rgba(255, 248, 220, 0.44)');
   sun.addColorStop(0.35, 'rgba(135, 206, 250, 0.28)');
   sun.addColorStop(1.0, 'rgba(10, 35, 80, 0)');
   ctx.fillStyle = sun;
   ctx.fillRect(0, 0, w, h);
 
-  // Painterly fluffy cloud silhouettes along bottom horizon
+  // Soft painterly cloud horizon
   const clouds = [
     [w * 0.14, h * 0.88, 128],
     [w * 0.30, h * 0.94, 150],
@@ -722,7 +950,7 @@ function drawBackUnderCanvas(w, h) {
   for (const [cx, cy, r] of clouds) {
     const cg = ctx.createRadialGradient(cx, cy - r * 0.15, 8, cx, cy, r);
     cg.addColorStop(0.0, 'rgba(255, 255, 255, 0.55)');
-    cg.addColorStop(0.55, 'rgba(210, 238, 255, 0.25)');
+    cg.addColorStop(0.55, 'rgba(210, 238, 255, 0.24)');
     cg.addColorStop(1.0, 'rgba(210, 238, 255, 0)');
     ctx.fillStyle = cg;
     ctx.beginPath();
@@ -730,15 +958,19 @@ function drawBackUnderCanvas(w, h) {
     ctx.fill();
   }
 
-  // Subtle twinkling starlight glints
+  // Twinkling geometric stars (NO emojis)
   for (let i = 0; i < 42; i++) {
     const sx = ((i * 197 + 43) % (w - 80)) + 40;
     const sy = ((i * 113 + 31) % (h - 140)) + 36;
-    const sr = 1.4 + (i % 4) * 1.1;
-    ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 238, 175, 0.9)' : 'rgba(255, 255, 255, 0.85)';
-    ctx.beginPath();
-    ctx.arc(sx, sy, sr, 0, TWO_PI);
-    ctx.fill();
+    if (i % 7 === 0) {
+      drawFourPointStar(ctx, sx, sy, 6.5, 'rgba(255, 240, 185, 0.88)');
+    } else {
+      const sr = 1.4 + (i % 4) * 1.1;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 238, 175, 0.9)' : 'rgba(255, 255, 255, 0.85)';
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, TWO_PI);
+      ctx.fill();
+    }
   }
 
   // Double gold & ice border
@@ -752,46 +984,47 @@ function drawBackUnderCanvas(w, h) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Top luminous pill badge
-  const pillW = 540;
-  const pillH = 60;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+  // Top luminous pill badge: LO ENCONTRASTE (flanked by drawn stars)
+  const pillW = 460;
+  const pillH = 58;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
   ctx.strokeStyle = 'rgba(255, 232, 160, 0.78)';
   ctx.lineWidth = 2.5;
-  drawRoundedRectPath(ctx, w * 0.5 - pillW / 2, h * 0.24 - pillH / 2, pillW, pillH, 30);
+  drawRoundedRectPath(ctx, w * 0.5 - pillW / 2, h * 0.24 - pillH / 2, pillW, pillH, 29);
   ctx.fill();
   ctx.stroke();
 
+  drawFourPointStar(ctx, w * 0.5 - 188, h * 0.24, 9, '#FFE9A6');
+  drawFourPointStar(ctx, w * 0.5 + 188, h * 0.24, 9, '#FFE9A6');
+
   ctx.fillStyle = '#FFF7DA';
-  ctx.font = '800 32px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('☁️ ¡LO ENCONTRASTE! ✨', w * 0.5, h * 0.24 + 2, pillW - 28);
+  ctx.font = `700 26px ${FONT_DISPLAY}`;
+  drawTrackedText(ctx, 'LO ENCONTRASTE', w * 0.5, h * 0.24 + 1, 5);
 
-  // Main title: PAULO LONDRA
-  ctx.fillStyle = 'rgba(8, 24, 58, 0.45)';
-  ctx.font = '800 94px "Syne", "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('PAULO LONDRA', w * 0.5, h * 0.50 + 5, w - 110);
+  // Center hero title: PAULO LONDRA
+  ctx.font = `700 98px ${FONT_DISPLAY}`;
+  ctx.fillStyle = 'rgba(8, 24, 58, 0.46)';
+  ctx.fillText('PAULO LONDRA', w * 0.5, h * 0.505 + 5, w - 110);
 
-  const tg = ctx.createLinearGradient(0, h * 0.38, 0, h * 0.62);
+  const tg = ctx.createLinearGradient(0, h * 0.37, 0, h * 0.63);
   tg.addColorStop(0.0, '#FFFFFF');
   tg.addColorStop(0.55, '#E3F4FF');
   tg.addColorStop(1.0, '#FFE496');
   ctx.fillStyle = tg;
-  ctx.fillText('PAULO LONDRA', w * 0.5, h * 0.50, w - 110);
+  ctx.fillText('PAULO LONDRA', w * 0.5, h * 0.505, w - 110);
 
-  // Divider accent
-  ctx.strokeStyle = 'rgba(255, 230, 150, 0.75)';
+  // Gold divider accent
+  ctx.strokeStyle = 'rgba(255, 230, 150, 0.78)';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(w * 0.5 - 220, h * 0.635);
-  ctx.lineTo(w * 0.5 + 220, h * 0.635);
+  ctx.moveTo(w * 0.5 - 220, h * 0.64);
+  ctx.lineTo(w * 0.5 + 220, h * 0.64);
   ctx.stroke();
 
   // Subtitle: entre CIELOS · MADRID
   ctx.fillStyle = '#FFE89E';
-  ctx.font = '800 42px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('entre CIELOS · MADRID', w * 0.5, h * 0.735, w - 120);
-
-  return c;
+  ctx.font = `600 40px ${FONT_DISPLAY}`;
+  drawTrackedText(ctx, 'entre CIELOS · MADRID', w * 0.5, h * 0.745, 3);
 }
 
 function paintScratchFoilCanvas(ctx, w, h, variant, profile) {
@@ -799,144 +1032,232 @@ function paintScratchFoilCanvas(ctx, w, h, variant, profile) {
   ctx.globalCompositeOperation = 'source-over';
   ctx.clearRect(0, 0, w, h);
 
+  const king = profile?.king || 'Gaspar';
+
   if (variant === 'back') {
+    // Shimmering silver-celeste / champagne holographic foil
     const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0.0, '#eaf5ff');
-    g.addColorStop(0.24, '#8ecaff');
-    g.addColorStop(0.50, '#c9beff');
-    g.addColorStop(0.76, '#ffeaa8');
-    g.addColorStop(1.0, '#78baff');
+    g.addColorStop(0.0, '#f3f7fc');
+    g.addColorStop(0.24, '#c7e2f8');
+    g.addColorStop(0.52, '#f5edd8');
+    g.addColorStop(0.76, '#b7d9f6');
+    g.addColorStop(1.0, '#dce8f6');
     ctx.fillStyle = g;
-  } else {
-    const g = ctx.createLinearGradient(0, 0, w, h);
-    g.addColorStop(0.0, '#c98e26');
-    g.addColorStop(0.22, '#f9dc84');
-    g.addColorStop(0.45, '#fff3c4');
-    g.addColorStop(0.68, '#eab84c');
-    g.addColorStop(0.88, '#c78c28');
-    g.addColorStop(1.0, '#a36d16');
-    ctx.fillStyle = g;
-  }
-  ctx.fillRect(0, 0, w, h);
+    ctx.fillRect(0, 0, w, h);
 
-  // Brushed horizontal metallic lines
-  for (let y = 0; y < h; y += 3) {
-    ctx.fillStyle = y % 6 === 0
-      ? (variant === 'back' ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.12)')
-      : (variant === 'back' ? 'rgba(18,52,110,0.05)' : 'rgba(120,76,12,0.07)');
-    ctx.fillRect(0, y, w, 1);
-  }
-
-  // Diagonal holographic light sheen
-  ctx.save();
-  ctx.translate(w / 2, h / 2);
-  ctx.rotate(-0.46);
-  const hg = ctx.createLinearGradient(-190, 0, 190, 0);
-  hg.addColorStop(0.0, 'rgba(255,255,255,0)');
-  hg.addColorStop(0.45, 'rgba(255,255,255,0.34)');
-  hg.addColorStop(0.55, 'rgba(255,255,255,0.14)');
-  hg.addColorStop(1.0, 'rgba(255,255,255,0)');
-  ctx.fillStyle = hg;
-  ctx.fillRect(-190, -h, 380, h * 2);
-  ctx.restore();
-
-  // Micro metallic speckles
-  for (let i = 0; i < 190; i++) {
-    const sx = ((i * 89 + 13) % (w - 20)) + 10;
-    const sy = ((i * 197 + 29) % (h - 20)) + 10;
-    const sr = 1.2 + (i % 3) * 0.9;
-    ctx.fillStyle = i % 2 === 0
-      ? 'rgba(255,255,255,0.48)'
-      : variant === 'back'
-        ? 'rgba(16,48,110,0.14)'
-        : 'rgba(84,48,8,0.14)';
-    ctx.beginPath();
-    ctx.arc(sx, sy, sr, 0, TWO_PI);
-    ctx.fill();
-  }
-
-  // Ornate dashed border frame
-  ctx.strokeStyle = variant === 'back'
-    ? 'rgba(14, 46, 98, 0.36)'
-    : 'rgba(72, 34, 6, 0.42)';
-  ctx.lineWidth = 4;
-  ctx.setLineDash([16, 10]);
-  ctx.strokeRect(30, 30, w - 60, h - 60);
-  ctx.setLineDash([]);
-
-  // Crisp corner stars
-  const drawStar = (x, y, r) => {
-    ctx.fillStyle = variant === 'back' ? 'rgba(16, 52, 112, 0.65)' : '#532908';
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const rr = i % 2 === 0 ? r : r * 0.34;
-      const a = (i * Math.PI) / 4;
-      const px = x + Math.cos(a) * rr;
-      const py = y + Math.sin(a) * rr;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
+    // Subtle brushed horizontal sheen
+    for (let y = 0; y < h; y += 3) {
+      ctx.fillStyle = y % 6 === 0
+        ? 'rgba(255,255,255,0.20)'
+        : 'rgba(22,52,96,0.045)';
+      ctx.fillRect(0, y, w, 1);
     }
-    ctx.closePath();
-    ctx.fill();
-  };
-  drawStar(74, 74, 18);
-  drawStar(w - 74, 74, 18);
-  drawStar(74, h - 74, 18);
-  drawStar(w - 74, h - 74, 18);
 
-  // Subtle king caption on top (only small touch)
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const kingUpper = (profile?.king || 'GASPAR').toUpperCase();
-  ctx.fillStyle = variant === 'back' ? 'rgba(12, 42, 92, 0.68)' : 'rgba(72, 38, 8, 0.72)';
-  ctx.font = '800 28px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText(
-    variant === 'back' ? `★  DE ${kingUpper} · OTRA OPORTUNIDAD  ★` : `★  EDICIÓN REAL · DE ${kingUpper}  ★`,
-    w * 0.5,
-    h * 0.24,
-    w - 160,
-  );
+    // Diagonal pearlescent highlight ribbon
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(-0.44);
+    const hg = ctx.createLinearGradient(-210, 0, 210, 0);
+    hg.addColorStop(0.0, 'rgba(255,255,255,0)');
+    hg.addColorStop(0.45, 'rgba(255,255,255,0.42)');
+    hg.addColorStop(0.55, 'rgba(255,244,210,0.22)');
+    hg.addColorStop(1.0, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hg;
+    ctx.fillRect(-210, -h, 420, h * 2);
+    ctx.restore();
 
-  // Main foil CTA pill
-  ctx.fillStyle = variant === 'back' ? 'rgba(255,255,255,0.22)' : 'rgba(58,30,8,0.12)';
-  ctx.strokeStyle = variant === 'back' ? 'rgba(12,42,92,0.38)' : 'rgba(92,50,10,0.48)';
-  ctx.lineWidth = 4;
-  drawRoundedRectPath(ctx, 96, h * 0.37, w - 192, h * 0.26, 22);
-  ctx.fill();
-  ctx.stroke();
+    // Micro metallic speckles
+    for (let i = 0; i < 180; i++) {
+      const sx = ((i * 89 + 13) % (w - 20)) + 10;
+      const sy = ((i * 197 + 29) % (h - 20)) + 10;
+      const sr = 1.0 + (i % 3) * 0.8;
+      ctx.fillStyle = i % 2 === 0
+        ? 'rgba(255,255,255,0.52)'
+        : 'rgba(184,136,42,0.16)';
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, TWO_PI);
+      ctx.fill();
+    }
 
-  if (variant === 'back') {
-    ctx.fillStyle = '#0c2754';
-    ctx.font = '800 66px "Syne", "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('CARA B · RASCA AQUÍ 👀', w * 0.5, h * 0.505, w - 240);
+    // Double ornamental border (champagne gold + refined navy hairline)
+    ctx.strokeStyle = 'rgba(168, 122, 34, 0.58)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(28, 28, w - 56, h - 56);
+    ctx.strokeStyle = 'rgba(16, 42, 84, 0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(42, 42, w - 84, h - 84);
+
+    // Subtle corner stars in gold
+    drawFourPointStar(ctx, 68, 68, 13, '#b88424');
+    drawFourPointStar(ctx, w - 68, 68, 13, '#b88424');
+    drawFourPointStar(ctx, 68, h - 68, 13, '#b88424');
+    drawFourPointStar(ctx, w - 68, h - 68, 13, '#b88424');
+
+    // Prominent custom vector King emblem in crisp warm gold lines
+    drawKingEmblem(
+      ctx,
+      w * 0.5,
+      h * 0.31,
+      1.26,
+      king,
+      '#9e6c14',
+      'rgba(168, 122, 34, 0.38)',
+      true,
+    );
+
+    // Clean Outfit typography: back foil uses regal Orient wording without label prefixes or emojis
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    ctx.fillStyle = '#6f4e16';
+    ctx.font = `600 28px ${FONT_DISPLAY}`;
+    drawTrackedText(ctx, 'ENVIADO DESDE ORIENTE', w * 0.5, h * 0.615, 7);
+
+    // Subtle gold hairline under top line
+    ctx.strokeStyle = 'rgba(158, 108, 20, 0.42)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5 - 150, h * 0.665);
+    ctx.lineTo(w * 0.5 + 150, h * 0.665);
+    ctx.stroke();
+
+    ctx.fillStyle = '#11294f';
+    ctx.font = `600 74px ${FONT_DISPLAY}`;
+    ctx.fillText('Otra oportunidad', w * 0.5, h * 0.77, w - 150);
   } else {
-    ctx.fillStyle = '#2d1404';
-    ctx.font = '800 78px "Syne", "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('RASCA AQUÍ ✨', w * 0.5, h * 0.505, w - 240);
-  }
+    // Rich brushed metallic royal gold foil (Front Face)
+    const g = ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0.0, '#c68a24');
+    g.addColorStop(0.24, '#f7da82');
+    g.addColorStop(0.46, '#fff2c2');
+    g.addColorStop(0.70, '#e8b54a');
+    g.addColorStop(0.90, '#c78c28');
+    g.addColorStop(1.0, '#9e6814');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
 
-  // Bottom subtle helper label
-  ctx.fillStyle = variant === 'back' ? 'rgba(12, 42, 92, 0.72)' : 'rgba(72, 38, 8, 0.72)';
-  ctx.font = '700 28px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillText('DESLIZA CON EL DEDO O RATÓN', w * 0.5, h * 0.76, w - 160);
+    // Brushed horizontal grain
+    for (let y = 0; y < h; y += 3) {
+      ctx.fillStyle = y % 6 === 0
+        ? 'rgba(255,255,255,0.13)'
+        : 'rgba(120,76,12,0.065)';
+      ctx.fillRect(0, y, w, 1);
+    }
+
+    // Diagonal satin light sheen
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(-0.46);
+    const hg = ctx.createLinearGradient(-190, 0, 190, 0);
+    hg.addColorStop(0.0, 'rgba(255,255,255,0)');
+    hg.addColorStop(0.45, 'rgba(255,255,255,0.34)');
+    hg.addColorStop(0.55, 'rgba(255,255,255,0.12)');
+    hg.addColorStop(1.0, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hg;
+    ctx.fillRect(-190, -h, 380, h * 2);
+    ctx.restore();
+
+    for (let i = 0; i < 190; i++) {
+      const sx = ((i * 89 + 13) % (w - 20)) + 10;
+      const sy = ((i * 197 + 29) % (h - 20)) + 10;
+      const sr = 1.1 + (i % 3) * 0.85;
+      ctx.fillStyle = i % 2 === 0
+        ? 'rgba(255,255,255,0.44)'
+        : 'rgba(84,48,8,0.14)';
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, TWO_PI);
+      ctx.fill();
+    }
+
+    // Refined thin ornamental double border
+    ctx.strokeStyle = 'rgba(72, 34, 6, 0.48)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(28, 28, w - 56, h - 56);
+    ctx.strokeStyle = 'rgba(72, 34, 6, 0.24)';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(42, 42, w - 84, h - 84);
+
+    drawFourPointStar(ctx, 68, 68, 13, '#5c3108');
+    drawFourPointStar(ctx, w - 68, 68, 13, '#5c3108');
+    drawFourPointStar(ctx, 68, h - 68, 13, '#5c3108');
+    drawFourPointStar(ctx, w - 68, h - 68, 13, '#5c3108');
+
+    // Subtle King vector emblem (minimalist bronze linework)
+    drawKingEmblem(
+      ctx,
+      w * 0.5,
+      h * 0.34,
+      1.08,
+      king,
+      'rgba(62, 28, 4, 0.78)',
+      'rgba(72, 34, 6, 0.24)',
+      false,
+    );
+
+    // Subtle thin pill framing the clean Outfit CTA
+    ctx.fillStyle = 'rgba(58, 30, 8, 0.08)';
+    ctx.strokeStyle = 'rgba(72, 34, 6, 0.42)';
+    ctx.lineWidth = 3;
+    drawRoundedRectPath(ctx, 180, h * 0.56, w - 360, 128, 64);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#2d1404';
+    ctx.font = `700 68px ${FONT_DISPLAY}`;
+    drawTrackedText(ctx, 'RASCA AQUÍ', w * 0.5, h * 0.56 + 66, 8);
+  }
 
   ctx.restore();
 }
 
-function createStaticScratchPreviewTexture(profile) {
-  const w = 1024;
-  const h = 640;
-  const c = createCanvas(w, h);
-  const ctx = c.getContext('2d');
-  paintScratchFoilCanvas(ctx, w, h, 'front', profile);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+/**
+ * Safely switches every unique material in a group to transparent and updates opacity.
+ */
+function createGroupFader(group, excludeSet = new Set()) {
+  const mats = new Set();
+  const collect = (obj) => {
+    if (excludeSet.has(obj)) return;
+    if (obj.isMesh || obj.isLine) {
+      const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of list) {
+        if (m && m.visible !== false) mats.add(m);
+      }
+    }
+    if (obj.children) {
+      for (const ch of obj.children) collect(ch);
+    }
+  };
+  collect(group);
+  let initialized = false;
+  const baseOpacity = new Map();
+
+  return {
+    setOpacity(alpha) {
+      const a = clamp(alpha, 0, 1);
+      if (!initialized && a < 0.999) {
+        initialized = true;
+        for (const m of mats) {
+          baseOpacity.set(m, m.opacity ?? 1);
+          if (!m.transparent) {
+            m.transparent = true;
+            m.needsUpdate = true;
+          }
+        }
+      }
+      if (!initialized) return;
+      for (const m of mats) {
+        const base = baseOpacity.get(m) ?? 1;
+        m.opacity = base * a;
+        if (a < 0.85) m.depthWrite = false;
+      }
+    },
+  };
 }
 
 // =========================================================================
-// Main 3D Engine Factory
+// Main 3D Engine Factory (Seamless One-Shot Stage)
 // =========================================================================
 
 export function createGift3DEngine(containerEl) {
@@ -977,10 +1298,10 @@ export function createGift3DEngine(containerEl) {
   const envTarget = createStudioEnvMap(renderer);
   scene.environment = envTarget.texture;
 
-  const hemiLight = new THREE.HemisphereLight(0xdcefff, 0x2c1424, 0.94);
+  const hemiLight = new THREE.HemisphereLight(0xdcefff, 0x2c1424, 0.96);
   scene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.35);
+  const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.38);
   keyLight.position.set(4.5, 6.2, 5.2);
   scene.add(keyLight);
 
@@ -1043,8 +1364,8 @@ export function createGift3DEngine(containerEl) {
   const dustPoints = new THREE.Points(dustGeo, dustMat);
   scene.add(dustPoints);
 
-  // Reusable 3D Particle Burst System (also used for foil flakes while scratching!)
-  const MAX_BURST = 360;
+  // Reusable 3D Particle Burst System
+  const MAX_BURST = 380;
   const burstPos = new Float32Array(MAX_BURST * 3);
   const burstCol = new Float32Array(MAX_BURST * 3);
   const burstVel = new Float32Array(MAX_BURST * 3);
@@ -1146,29 +1467,27 @@ export function createGift3DEngine(containerEl) {
     }
   }
 
-  // Orbit & Scene Lifecycle State
+  // Lifecycle state
   let active = false;
   let disposed = false;
   let rafId = null;
   let lastTime = 0;
   let elapsedTime = 0;
-  let sceneToken = 0;
+  let seqToken = 0;
   let pendingTimers = [];
-  let currentController = null;
-  let activeFlipFn = null;
-  let currentResources = [];
+  let resources = [];
   let rootGroup = null;
+  let seqState = null;
 
-  const baseCamPos = new THREE.Vector3(0, 0.45, 7.2);
   const camTarget = new THREE.Vector3(0, 0.05, 0);
   const camGoalPos = new THREE.Vector3(0, 0.45, 7.2);
   const camGoalLook = new THREE.Vector3(0, 0.05, 0);
 
   const orbit = {
-    rotX: 0.25,
-    rotY: -0.42,
-    targetX: 0.25,
-    targetY: -0.42,
+    rotX: 0.26,
+    rotY: -0.45,
+    targetX: 0.26,
+    targetY: -0.45,
     velX: 0,
     velY: 0,
     minX: -0.75,
@@ -1188,34 +1507,23 @@ export function createGift3DEngine(containerEl) {
   const raycaster = new THREE.Raycaster();
   const pointerNdc = new THREE.Vector2();
 
-  function trackGeo(g) {
-    currentResources.push(g);
-    return g;
-  }
-
-  function trackMat(m) {
-    currentResources.push(m);
-    return m;
-  }
-
-  function trackTex(t) {
-    currentResources.push(t);
-    return t;
-  }
+  const trackGeo = (g) => { resources.push(g); return g; };
+  const trackMat = (m) => { resources.push(m); return m; };
+  const trackTex = (t) => { resources.push(t); return t; };
 
   function scheduleTimer(fn, ms) {
-    const myToken = sceneToken;
+    const myToken = seqToken;
     const id = window.setTimeout(() => {
       pendingTimers = pendingTimers.filter((t) => t !== id);
-      if (disposed || myToken !== sceneToken) return;
+      if (disposed || myToken !== seqToken) return;
       fn();
     }, ms);
     pendingTimers.push(id);
     return id;
   }
 
-  function clearActiveScene() {
-    sceneToken++;
+  function clearSequence() {
+    seqToken++;
     pendingTimers.forEach((id) => window.clearTimeout(id));
     pendingTimers = [];
 
@@ -1224,16 +1532,15 @@ export function createGift3DEngine(containerEl) {
       rootGroup = null;
     }
 
-    currentResources.forEach((res) => {
+    resources.forEach((res) => {
       try {
         if (res && typeof res.dispose === 'function') res.dispose();
       } catch {
         // ignore disposal warnings
       }
     });
-    currentResources = [];
-    currentController = null;
-    activeFlipFn = null;
+    resources = [];
+    seqState = null;
     dragging = false;
     activePointerId = null;
     innerGlowLight.intensity = 0;
@@ -1261,37 +1568,49 @@ export function createGift3DEngine(containerEl) {
     return landscapeDist;
   }
 
-  // Exact FOV-based camera framing for Envelope (both closed & open) on mobile & desktop
+  function getBox1CameraGoal() {
+    const dist = getResponsiveDistance(9.6, 8.2);
+    return {
+      camPos: new THREE.Vector3(0, 1.32, dist),
+      lookPos: new THREE.Vector3(0, 0.20, 0),
+    };
+  }
+
+  function getBox2CameraGoal() {
+    const dist = getResponsiveDistance(8.0, 6.9);
+    return {
+      camPos: new THREE.Vector3(0, 1.28, dist),
+      lookPos: new THREE.Vector3(0, 0.08, 0),
+    };
+  }
+
   function getEnvelopeCameraGoal(isOpen) {
     const { aspect } = getViewportSize();
-    const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)); // ~0.34433
+    const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
     const isLandscape = aspect >= 1.0;
 
-    // Envelope body: W=3.20, H=2.08 (y in [-1.04, +1.04])
-    // Open flap tip reaches y ≈ +2.26; peeking card top is y ≈ +1.45
     const objW = ENV_W;
     const objH = isOpen ? 3.30 : ENV_H;
-    const centerY = isOpen ? 0.61 : 0.0;
+    const centerY = isOpen ? 0.60 : 0.0;
 
-    // Strict vertical safe band on desktop/short laptops (1280×800 & 1262×648)
-    // leaves abundant room above & below .game-top / .game-bottom HUD text.
     const safeHFrac = isOpen
       ? (isLandscape ? 0.48 : 0.48)
-      : (isLandscape ? 0.44 : 0.42);
-    const safeWFrac = isLandscape ? 0.60 : 0.84;
+      : (isLandscape ? 0.45 : 0.42);
+    const safeWFrac = isLandscape ? 0.58 : 0.84;
 
     const distForH = (objH / safeHFrac) / (2 * tanHalfFov);
     const distForW = (objW / safeWFrac) / (2 * tanHalfFov * Math.max(aspect, 0.35));
-    const dist = Math.max(distForH, distForW) * (isLandscape ? 1.15 : 1.0);
+    const dist = Math.max(distForH, distForW) * (isLandscape ? 1.12 : 1.0);
 
-    // Positive lookY shifts the envelope down into the dead center between
-    // .game-top (taller title+subtitle) and .game-bottom on wide/short laptops.
     const lookY = isOpen
-      ? centerY + (isLandscape ? 0.46 : 0.02)
-      : (isLandscape ? 0.38 : 0.04);
-    const camY = isOpen ? lookY + 0.10 : (isLandscape ? lookY + 0.10 : 0.26);
+      ? centerY + (isLandscape ? 0.34 : 0.02)
+      : (isLandscape ? 0.16 : 0.02);
+    const camY = isOpen ? lookY + 0.12 : (isLandscape ? lookY + 0.10 : 0.24);
 
-    return { camPos: new THREE.Vector3(0, camY, dist), lookPos: new THREE.Vector3(0, lookY, 0) };
+    return {
+      camPos: new THREE.Vector3(0, camY, dist),
+      lookPos: new THREE.Vector3(0, lookY, 0),
+    };
   }
 
   function getScratchCardCameraGoal(isCelebrating = false) {
@@ -1299,227 +1618,26 @@ export function createGift3DEngine(containerEl) {
     const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
     const isLandscape = aspect >= 1.0;
     const safeWFrac = isLandscape ? 0.52 : 0.86;
-    const safeHFrac = isLandscape ? 0.46 : 0.46;
+    const safeHFrac = isLandscape ? 0.48 : 0.46;
 
     const distForH = (SCRATCH_CARD_H / safeHFrac) / (2 * tanHalfFov);
     const distForW = (SCRATCH_CARD_W / safeWFrac) / (2 * tanHalfFov * Math.max(aspect, 0.35));
     const dist = Math.max(distForH, distForW) * (isCelebrating ? 0.94 : 1.0);
 
     const lookY = isLandscape ? 0.0 : 0.04;
-    return { camPos: new THREE.Vector3(0, lookY + 0.06, dist), lookPos: new THREE.Vector3(0, lookY, 0) };
+    return {
+      camPos: new THREE.Vector3(0, lookY + 0.06, dist),
+      lookPos: new THREE.Vector3(0, lookY, 0),
+    };
   }
 
-  function resize() {
-    if (disposed) return;
-    const { w, h, aspect } = getViewportSize();
-    camera.aspect = aspect;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h, false);
-    if (currentController?.onResize) {
-      currentController.onResize();
-    }
-  }
-
-  function setActive(visible) {
-    active = Boolean(visible) && !disposed;
-    if (active) {
-      resize();
-      lastTime = performance.now();
-      if (rafId == null) {
-        rafId = window.requestAnimationFrame(tick);
-      }
-    } else if (rafId != null) {
-      window.cancelAnimationFrame(rafId);
-      rafId = null;
-    }
-  }
-
-  function toNdc(clientX, clientY) {
-    const rect = renderer.domElement.getBoundingClientRect();
-    pointerNdc.x = ((clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
-    pointerNdc.y = -((clientY - rect.top) / Math.max(rect.height, 1)) * 2 + 1;
-  }
-
-  function onPointerDown(e) {
-    if (!active || !currentController) return;
-    if (activePointerId !== null) return;
-    activePointerId = e.pointerId;
-    dragging = true;
-    swipeTriggered = false;
-    downX = lastX = e.clientX;
-    downY = lastY = e.clientY;
-    movedDist = 0;
-    orbit.velX = 0;
-    orbit.velY = 0;
-    try {
-      renderer.domElement.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore on older browsers
-    }
-
-    if (currentController.onPointerDown) {
-      toNdc(e.clientX, e.clientY);
-      raycaster.setFromCamera(pointerNdc, camera);
-      const handled = currentController.onPointerDown(e, raycaster, camera);
-      if (handled) return;
-    }
-
-    renderer.domElement.style.cursor = 'grabbing';
-  }
-
-  function onPointerMove(e) {
-    if (!active || !currentController) return;
-
-    if (currentController.onPointerMove) {
-      toNdc(e.clientX, e.clientY);
-      raycaster.setFromCamera(pointerNdc, camera);
-      const handled = currentController.onPointerMove(e, raycaster, camera, dragging && e.pointerId === activePointerId);
-      if (handled) return;
-    }
-
-    if (!dragging) {
-      if (e.pointerType === 'mouse' && currentController.getInteractiveObjects) {
-        toNdc(e.clientX, e.clientY);
-        raycaster.setFromCamera(pointerNdc, camera);
-        const hits = raycaster.intersectObjects(currentController.getInteractiveObjects(), false);
-        renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
-      }
-      return;
-    }
-
-    if (e.pointerId !== activePointerId) return;
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    movedDist += Math.hypot(dx, dy);
-
-    const totalDx = e.clientX - downX;
-    const totalDy = e.clientY - downY;
-
-    if (!swipeTriggered && currentController.onSwipeUp && totalDy < -SWIPE_UP_THRESHOLD_PX && Math.abs(totalDy) > Math.abs(totalDx) * 1.1) {
-      swipeTriggered = true;
-      currentController.onSwipeUp();
-      return;
-    }
-
-    if (currentController.disableOrbit) return;
-
-    const sensitivity = currentController.orbitSensitivity ?? 0.0085;
-    orbit.targetY += dx * sensitivity;
-    orbit.targetX = clamp(orbit.targetX + dy * sensitivity, orbit.minX, orbit.maxX);
-    orbit.velY = dx * sensitivity * 0.6;
-    orbit.velX = dy * sensitivity * 0.45;
-  }
-
-  function onPointerUp(e) {
-    if (e.pointerId !== activePointerId) return;
-    dragging = false;
-    activePointerId = null;
-    renderer.domElement.style.cursor = 'grab';
-    try {
-      renderer.domElement.releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
-
-    if (!active || !currentController) return;
-
-    if (currentController.onPointerUp) {
-      const handled = currentController.onPointerUp(e);
-      if (handled) return;
-    }
-
-    if (swipeTriggered) return;
-
-    if (movedDist < DRAG_THRESHOLD_PX && currentController.onTap) {
-      toNdc(e.clientX, e.clientY);
-      raycaster.setFromCamera(pointerNdc, camera);
-      const targets = currentController.getInteractiveObjects ? currentController.getInteractiveObjects() : [];
-      const hits = raycaster.intersectObjects(targets, false);
-      currentController.onTap(hits);
-    }
-  }
-
-  function onContextLost(e) {
-    e.preventDefault();
-    if (rafId != null) {
-      window.cancelAnimationFrame(rafId);
-      rafId = null;
-    }
-  }
-
-  function onContextRestored() {
-    if (active && rafId == null) {
-      lastTime = performance.now();
-      rafId = window.requestAnimationFrame(tick);
-    }
-  }
-
-  renderer.domElement.addEventListener('pointerdown', onPointerDown);
-  renderer.domElement.addEventListener('pointermove', onPointerMove);
-  renderer.domElement.addEventListener('pointerup', onPointerUp);
-  renderer.domElement.addEventListener('pointercancel', onPointerUp);
-  renderer.domElement.addEventListener('webglcontextlost', onContextLost);
-  renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
-
-  function tick(now) {
-    if (!active || disposed) {
-      rafId = null;
-      return;
-    }
-    rafId = window.requestAnimationFrame(tick);
-
-    const dt = Math.min(Math.max((now - lastTime) / 1000, 0.001), 0.05);
-    lastTime = now;
-    elapsedTime += dt;
-
-    // Ambient dust drift
-    const posAttr = dustGeo.attributes.position;
-    for (let i = 0; i < DUST_COUNT; i++) {
-      const ph = dustPhases[i];
-      posAttr.array[i * 3] = dustBase[i * 3] + Math.sin(elapsedTime * 0.35 + ph) * 0.22;
-      posAttr.array[i * 3 + 1] = dustBase[i * 3 + 1] + Math.sin(elapsedTime * 0.5 + ph * 1.7) * 0.35;
-      posAttr.array[i * 3 + 2] = dustBase[i * 3 + 2] + Math.cos(elapsedTime * 0.28 + ph) * 0.18;
-    }
-    posAttr.needsUpdate = true;
-
-    if (!currentController?.disableOrbit) {
-      if (!dragging) {
-        orbit.targetY += orbit.velY;
-        orbit.targetX = clamp(orbit.targetX + orbit.velX, orbit.minX, orbit.maxX);
-        orbit.velY *= Math.exp(-5.5 * dt);
-        orbit.velX *= Math.exp(-5.5 * dt);
-        orbit.targetY += orbit.autoSpin * dt;
-      }
-
-      orbit.rotX = lerp(orbit.rotX, orbit.targetX, 1 - Math.exp(-10 * dt));
-      orbit.rotY = dampAngle(orbit.rotY, orbit.targetY, 10, dt);
-    }
-
-    camera.position.lerp(camGoalPos, 1 - Math.exp(-5.5 * dt));
-    camTarget.lerp(camGoalLook, 1 - Math.exp(-5.5 * dt));
-    camera.lookAt(camTarget);
-
-    if (currentController) {
-      currentController.update(dt, elapsedTime);
-    }
-
-    updateBurst(dt);
-    renderer.render(scene, camera);
-  }
-
-  // =========================================================================
-  // REUSABLE RUSSIAN-DOLL MESH BUILDERS
-  // =========================================================================
-
-  function createScratchCardGeometry(w, h, depth, cornerRadius = 0.14) {
+  function createScratchCardGeometry(w, h, depth, cornerRadius = 0.14, bevelThickness = 0.012) {
     const sh = makeRoundedRectShape(w, h, cornerRadius);
     const geo = trackGeo(new THREE.ExtrudeGeometry(sh, {
       depth,
       bevelEnabled: true,
-      bevelThickness: Math.min(0.016, depth * 0.26),
-      bevelSize: Math.min(0.016, depth * 0.26),
+      bevelThickness,
+      bevelSize: bevelThickness,
       bevelSegments: 4,
       curveSegments: 10,
     }));
@@ -1527,12 +1645,278 @@ export function createGift3DEngine(containerEl) {
     return geo;
   }
 
-  /**
-   * Builds the exact midnight-obsidian & mirrored sky-blue cube with gold corner
-   * trim and the 3 cyan numbered seal medallions (1, 2, 3).
-   * Reused identically inside Box 1 AND as the interactive hero cube in Box 2!
-   */
-  function createBox2Model(profile, { interactiveSeals = false } = {}) {
+  // =========================================================================
+  // BUILDER 1: Royal Crimson Box 1
+  // =========================================================================
+
+  function buildBox1(profile) {
+    const group = new THREE.Group();
+    const paperTex = createRoyalPaperTextures();
+    trackTex(paperTex.map);
+    trackTex(paperTex.bumpMap);
+    const goldTex = createGoldRibbonTexture();
+    trackTex(goldTex);
+
+    const tagCanvas = createCanvas(512, 300);
+    paintGiftTagCanvas(tagCanvas, profile);
+    const tagTex = trackTex(new THREE.CanvasTexture(tagCanvas));
+    tagTex.colorSpace = THREE.SRGBColorSpace;
+    tagTex.anisotropy = 4;
+
+    const boxMat = trackMat(new THREE.MeshStandardMaterial({
+      map: paperTex.map,
+      bumpMap: paperTex.bumpMap,
+      bumpScale: 0.022,
+      roughness: 0.44,
+      metalness: 0.14,
+      envMapIntensity: 0.85,
+    }));
+
+    const velvetMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0x260510,
+      roughness: 0.92,
+      metalness: 0.05,
+    }));
+
+    const goldMat = trackMat(new THREE.MeshStandardMaterial({
+      map: goldTex,
+      color: 0xffe49c,
+      roughness: 0.24,
+      metalness: 0.92,
+      envMapIntensity: 1.5,
+    }));
+
+    const goldSolidMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0xf4c861,
+      roughness: 0.22,
+      metalness: 0.94,
+      envMapIntensity: 1.55,
+    }));
+
+    const boxW = 1.92;
+    const boxH = 1.48;
+    const wallT = 0.14;
+
+    const bodyShape = makeRoundedRectShape(boxW, boxW, 0.14);
+    bodyShape.holes.push(makeRoundedRectHole(boxW - wallT * 2, boxW - wallT * 2, 0.06));
+    const bodyGeo = trackGeo(new THREE.ExtrudeGeometry(bodyShape, {
+      depth: boxH,
+      bevelEnabled: true,
+      bevelThickness: 0.035,
+      bevelSize: 0.03,
+      bevelSegments: 3,
+      curveSegments: 8,
+    }));
+    bodyGeo.rotateX(Math.PI / 2);
+    bodyGeo.translate(0, boxH / 2 - 0.1, 0);
+    const bodyMesh = new THREE.Mesh(bodyGeo, boxMat);
+    group.add(bodyMesh);
+
+    const floorShape = makeRoundedRectShape(boxW - 0.04, boxW - 0.04, 0.1);
+    const floorGeo = trackGeo(new THREE.ExtrudeGeometry(floorShape, {
+      depth: 0.08,
+      bevelEnabled: true,
+      bevelThickness: 0.02,
+      bevelSize: 0.02,
+      bevelSegments: 2,
+    }));
+    floorGeo.rotateX(Math.PI / 2);
+    floorGeo.translate(0, -boxH / 2 - 0.06, 0);
+    group.add(new THREE.Mesh(floorGeo, boxMat));
+
+    const velvetFloor = new THREE.Mesh(
+      trackGeo(new THREE.PlaneGeometry(boxW - wallT * 2.1, boxW - wallT * 2.1)),
+      velvetMat,
+    );
+    velvetFloor.rotation.x = -Math.PI / 2;
+    velvetFloor.position.y = -boxH / 2 + 0.02;
+    group.add(velvetFloor);
+
+    const baseTrimShape = makeRoundedRectShape(boxW + 0.09, boxW + 0.09, 0.15);
+    const baseTrimGeo = trackGeo(new THREE.ExtrudeGeometry(baseTrimShape, {
+      depth: 0.065,
+      bevelEnabled: true,
+      bevelThickness: 0.015,
+      bevelSize: 0.015,
+      bevelSegments: 2,
+    }));
+    baseTrimGeo.rotateX(Math.PI / 2);
+    baseTrimGeo.translate(0, -boxH / 2 - 0.10, 0);
+    group.add(new THREE.Mesh(baseTrimGeo, goldSolidMat));
+
+    const seamMat = trackMat(new THREE.MeshBasicMaterial({
+      color: 0xffdd78,
+      transparent: true,
+      opacity: 0.0,
+    }));
+    const seamGlow = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(boxW - 0.06, 0.06, boxW - 0.06)),
+      seamMat,
+    );
+    seamGlow.position.y = boxH / 2 - 0.09;
+    group.add(seamGlow);
+
+    // Lid
+    const lidGroup = new THREE.Group();
+    lidGroup.position.y = boxH / 2 - 0.08;
+    group.add(lidGroup);
+
+    const lidW = boxW + 0.18;
+    const lidH = 0.42;
+    const lidShape = makeRoundedRectShape(lidW, lidW, 0.14);
+    const lidGeo = trackGeo(new THREE.ExtrudeGeometry(lidShape, {
+      depth: lidH,
+      bevelEnabled: true,
+      bevelThickness: 0.04,
+      bevelSize: 0.035,
+      bevelSegments: 3,
+      curveSegments: 8,
+    }));
+    lidGeo.rotateX(Math.PI / 2);
+    lidGeo.translate(0, lidH - 0.08, 0);
+    const lidMesh = new THREE.Mesh(lidGeo, boxMat);
+    lidGroup.add(lidMesh);
+
+    const lidTrimShape = makeRoundedRectShape(lidW + 0.08, lidW + 0.08, 0.15);
+    const lidTrimGeo = trackGeo(new THREE.ExtrudeGeometry(lidTrimShape, {
+      depth: 0.055,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.012,
+      bevelSegments: 2,
+    }));
+    lidTrimGeo.rotateX(Math.PI / 2);
+    lidTrimGeo.translate(0, -0.06, 0);
+    lidGroup.add(new THREE.Mesh(lidTrimGeo, goldSolidMat));
+
+    // Ribbons & Bow
+    const ribbonGroup = new THREE.Group();
+    group.add(ribbonGroup);
+
+    const rWidth = 0.28;
+    const rSpanBody = boxW + 0.085;
+    const rSpanLid = lidW + 0.09;
+
+    const bodyBandH = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rSpanBody, boxH + 0.04, rWidth)), goldMat);
+    bodyBandH.position.y = -0.10;
+    ribbonGroup.add(bodyBandH);
+
+    const bodyBandV = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rWidth, boxH + 0.04, rSpanBody)), goldMat);
+    bodyBandV.position.y = -0.10;
+    ribbonGroup.add(bodyBandV);
+
+    const lidBandY = boxH / 2 + 0.13;
+    const lidBandH = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rSpanLid, lidH + 0.08, rWidth)), goldMat);
+    lidBandH.position.y = lidBandY;
+    ribbonGroup.add(lidBandH);
+
+    const lidBandV = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rWidth, lidH + 0.08, rSpanLid)), goldMat);
+    lidBandV.position.y = lidBandY;
+    ribbonGroup.add(lidBandV);
+
+    const bowGroup = new THREE.Group();
+    bowGroup.position.set(0, boxH / 2 + lidH - 0.12, 0);
+    ribbonGroup.add(bowGroup);
+
+    const addBowLoop = (angleY, scaleX, scaleY, tiltZ) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.02, 0),
+        new THREE.Vector3(0.26 * scaleX, 0.24 * scaleY, 0.08),
+        new THREE.Vector3(0.68 * scaleX, 0.42 * scaleY, 0.04),
+        new THREE.Vector3(0.84 * scaleX, 0.18 * scaleY, -0.02),
+        new THREE.Vector3(0.45 * scaleX, 0.02, -0.05),
+        new THREE.Vector3(0, 0.01, 0),
+      ]);
+      const geo = trackGeo(new THREE.TubeGeometry(curve, 24, 0.095, 10, false));
+      geo.scale(1, 0.85, 1.35);
+      const mesh = new THREE.Mesh(geo, goldMat);
+      mesh.rotation.y = angleY;
+      mesh.rotation.z = tiltZ;
+      bowGroup.add(mesh);
+    };
+
+    addBowLoop(0, 1.02, 1.0, 0.06);
+    addBowLoop(Math.PI, 1.02, 1.0, 0.06);
+    addBowLoop(Math.PI / 2, 0.9, 0.88, 0.08);
+    addBowLoop(-Math.PI / 2, 0.9, 0.88, 0.08);
+    addBowLoop(0.68, 0.72, 1.15, -0.14);
+    addBowLoop(0.68 + Math.PI, 0.72, 1.15, -0.14);
+
+    for (const sign of [-1, 1]) {
+      const tailCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sign * 0.08, 0.02, 0.12),
+        new THREE.Vector3(sign * 0.28, -0.01, 0.56),
+        new THREE.Vector3(sign * 0.44, -0.05, 0.98),
+        new THREE.Vector3(sign * 0.52, -0.26, 1.16),
+      ]);
+      const tailGeo = trackGeo(new THREE.TubeGeometry(tailCurve, 18, 0.065, 8, false));
+      tailGeo.scale(1.2, 0.28, 1);
+      bowGroup.add(new THREE.Mesh(tailGeo, goldMat));
+    }
+
+    const knotGeo = trackGeo(new THREE.SphereGeometry(0.18, 20, 16));
+    knotGeo.scale(1.2, 0.86, 1.1);
+    const knot = new THREE.Mesh(knotGeo, goldSolidMat);
+    knot.position.y = 0.1;
+    bowGroup.add(knot);
+
+    // Gift Tag
+    const tagPivot = new THREE.Group();
+    tagPivot.position.set(0.32, 0.06, 0.42);
+    bowGroup.add(tagPivot);
+
+    const cordCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.24, 0.02, -0.22),
+      new THREE.Vector3(-0.08, 0.06, 0.18),
+      new THREE.Vector3(0.18, -0.04, 0.52),
+      new THREE.Vector3(0.32, -0.18, 0.78),
+    ]);
+    tagPivot.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(cordCurve, 16, 0.016, 6, false)), goldSolidMat));
+
+    const tagMatFront = trackMat(new THREE.MeshStandardMaterial({
+      map: tagTex,
+      roughness: 0.46,
+      metalness: 0.08,
+    }));
+    const tagMatEdge = trackMat(new THREE.MeshStandardMaterial({
+      color: 0xc99330,
+      roughness: 0.35,
+      metalness: 0.75,
+    }));
+    const tagMesh = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(0.96, 0.56, 0.028)),
+      [tagMatEdge, tagMatEdge, tagMatEdge, tagMatEdge, tagMatFront, tagMatFront],
+    );
+    tagMesh.position.set(0.58, -0.34, 0.86);
+    tagMesh.rotation.set(-0.28, -0.12, -0.14);
+    tagPivot.add(tagMesh);
+
+    const hitSphere = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(1.75, 12, 12)),
+      trackMat(new THREE.MeshBasicMaterial({ visible: false })),
+    );
+    group.add(hitSphere);
+
+    return {
+      group,
+      boxH,
+      lidGroup,
+      ribbonGroup,
+      tagPivot,
+      seamMat,
+      hitTargets: [hitSphere, bodyMesh, lidMesh, tagMesh],
+      repaintFonts: () => {
+        paintGiftTagCanvas(tagCanvas, profile);
+        tagTex.needsUpdate = true;
+      },
+    };
+  }
+
+  // =========================================================================
+  // BUILDER 2: Mirrored Obsidian Box 2 with 3 Edge-Mounted 90-Degree Seals
+  // =========================================================================
+
+  function buildBox2() {
     const group = new THREE.Group();
 
     const mirrorTex = createMirroredObsidianTexture();
@@ -1560,13 +1944,13 @@ export function createGift3DEngine(containerEl) {
       map: goldTex,
       color: 0xffe49e,
       roughness: 0.22,
-      metalness: 0.85,
+      metalness: 0.86,
       emissive: new THREE.Color(0x1f6294),
-      emissiveIntensity: 0.35,
+      emissiveIntensity: 0.38,
     }));
 
     const SIZE = BOX2_SIZE;
-    const HALF = SIZE / 2;
+    const HALF = SIZE / 2; // 0.81
     const panelGeo = trackGeo(new THREE.BoxGeometry(SIZE - 0.04, SIZE - 0.04, 0.065));
     const trimGeo = trackGeo(new THREE.BoxGeometry(SIZE, 0.055, 0.095));
 
@@ -1659,83 +2043,119 @@ export function createGift3DEngine(containerEl) {
       }
     }
 
-    // 3 Cyan/Gold Numbered Seals (1: Front, 2: Right, 3: Back-Left)
-    const sealConfigs = [
+    // 3 EDGE-MOUNTED 90-DEGREE SECURITY SEALS on 3 DIFFERENT edges of the lid seam!
+    // Each seal lives in local edge space where:
+    //   +Y is straight up out of the top face,
+    //   +Z is straight out of the vertical side face,
+    //   the 90-degree edge ridge runs along local X at (y=0, z=0).
+    // Rotating around Y places it identically on front-top, right-top, or back-top edge!
+    const EDGE_OFFSET = HALF + 0.056; // Hugs directly outside the 0.0475 gold edge trim
+    const STRAP_W = 0.28;
+    const STRAP_LEN = 0.44;
+    const STRAP_T = 0.028;
+
+    const topLegGeo = trackGeo(new THREE.BoxGeometry(STRAP_W, STRAP_T, STRAP_LEN));
+    const sideLegGeo = trackGeo(new THREE.BoxGeometry(STRAP_W, STRAP_LEN, STRAP_T));
+    const bendGeo = trackGeo(new THREE.CylinderGeometry(0.036, 0.036, STRAP_W + 0.012, 14));
+    bendGeo.rotateZ(Math.PI / 2);
+
+    const medallionGeo = trackGeo(new THREE.CylinderGeometry(0.21, 0.22, 0.055, 28));
+    medallionGeo.rotateX(Math.PI / 2);
+    const badgeFaceGeo = trackGeo(new THREE.CircleGeometry(0.195, 32));
+    const ringGeo = trackGeo(new THREE.RingGeometry(0.22, 0.255, 32));
+    const hitGeo = trackGeo(new THREE.SphereGeometry(0.49, 12, 12));
+    const hitMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
+
+    const sideGoldMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0xffd166,
+      roughness: 0.2,
+      metalness: 0.9,
+    }));
+
+    const edgeConfigs = [
+      // Seal 1: Front-Top Edge (straddling top face & front face)
       {
         id: 0,
-        parent: frontPivot,
-        localPos: new THREE.Vector3(0, HALF + 0.06, 0.07),
-        localRot: new THREE.Euler(0, 0, 0),
-        targetOrbitY: 0.0,
         label: '1',
+        pos: new THREE.Vector3(0, EDGE_OFFSET, EDGE_OFFSET),
+        rotY: 0,
+        burstDir: new THREE.Vector3(0, 1, 1).normalize(),
       },
+      // Seal 2: Right-Top Edge (straddling top face & right face)
       {
         id: 1,
-        parent: rightPivot,
-        localPos: new THREE.Vector3(0.07, HALF + 0.04, 0),
-        localRot: new THREE.Euler(0, Math.PI / 2, 0),
-        targetOrbitY: -Math.PI / 2,
         label: '2',
+        pos: new THREE.Vector3(EDGE_OFFSET, EDGE_OFFSET, 0),
+        rotY: Math.PI / 2,
+        burstDir: new THREE.Vector3(1, 1, 0).normalize(),
       },
+      // Seal 3: Back-Left Top Edge (straddling top face & back face)
       {
         id: 2,
-        parent: backPivot,
-        localPos: new THREE.Vector3(-0.24, HALF - 0.02, -0.07),
-        localRot: new THREE.Euler(0, Math.PI, 0),
-        targetOrbitY: Math.PI - 0.22,
         label: '3',
+        pos: new THREE.Vector3(-0.22, EDGE_OFFSET, -EDGE_OFFSET),
+        rotY: Math.PI,
+        burstDir: new THREE.Vector3(-0.25, 1, -1).normalize(),
       },
     ];
 
     const seals = [];
     const hitTargets = [];
 
-    const strapGeo = trackGeo(new THREE.BoxGeometry(0.28, 1.02, 0.032));
-    const medallionGeo = trackGeo(new THREE.CylinderGeometry(0.26, 0.27, 0.06, 28));
-    medallionGeo.rotateX(Math.PI / 2);
-    const badgeFaceGeo = trackGeo(new THREE.CircleGeometry(0.245, 32));
-    const ringGeo = trackGeo(new THREE.RingGeometry(0.29, 0.38, 32));
-    const sealHitGeo = interactiveSeals ? trackGeo(new THREE.SphereGeometry(0.62, 12, 12)) : null;
-    const sealHitMat = interactiveSeals ? trackMat(new THREE.MeshBasicMaterial({ visible: false })) : null;
+    for (const cfg of edgeConfigs) {
+      const anchor = new THREE.Group();
+      anchor.position.copy(cfg.pos);
+      anchor.rotation.y = cfg.rotY;
+      group.add(anchor);
 
-    for (const cfg of sealConfigs) {
-      const grp = new THREE.Group();
-      grp.position.copy(cfg.localPos);
-      grp.rotation.copy(cfg.localRot);
-      cfg.parent.add(grp);
-
-      const badgeTex = createSealMedallionTexture(cfg.label);
-      trackTex(badgeTex);
-
-      const strap = new THREE.Mesh(strapGeo, sealStrapMat);
-      strap.position.z = -0.01;
-      grp.add(strap);
-
+      const badgeTex = trackTex(createSealMedallionTexture(cfg.label));
       const faceMat = trackMat(new THREE.MeshStandardMaterial({
         map: badgeTex,
         emissive: new THREE.Color(0x52caff),
-        emissiveIntensity: interactiveSeals ? 0.44 : 0.36,
+        emissiveIntensity: 0.42,
         roughness: 0.22,
         metalness: 0.35,
       }));
-      const sideMat = trackMat(new THREE.MeshStandardMaterial({
-        color: 0xffd166,
-        roughness: 0.2,
-        metalness: 0.9,
-      }));
-      const medallion = new THREE.Mesh(medallionGeo, sideMat);
-      medallion.position.z = 0.025;
-      grp.add(medallion);
+
+      // Top half (lifts up & back when seal splits!)
+      const topHalf = new THREE.Group();
+      anchor.add(topHalf);
+      const topLeg = new THREE.Mesh(topLegGeo, sealStrapMat);
+      topLeg.position.set(0, 0, -STRAP_LEN / 2);
+      topHalf.add(topLeg);
+      const bendHalfTop = new THREE.Mesh(bendGeo, goldMat);
+      bendHalfTop.position.set(0, 0.008, -0.008);
+      topHalf.add(bendHalfTop);
+
+      // Side half (snaps out & down when seal splits!)
+      const sideHalf = new THREE.Group();
+      anchor.add(sideHalf);
+      const sideLeg = new THREE.Mesh(sideLegGeo, sealStrapMat);
+      sideLeg.position.set(0, -STRAP_LEN / 2, 0);
+      sideHalf.add(sideLeg);
+      const bendHalfSide = new THREE.Mesh(bendGeo, goldMat);
+      bendHalfSide.position.set(0, -0.008, 0.008);
+      sideHalf.add(bendHalfSide);
+
+      // Sleek embossed circular medallion mounted RIGHT ON THE 45-DEGREE EDGE BEVEL!
+      const medPivot = new THREE.Group();
+      medPivot.position.set(0, 0.03, 0.03);
+      medPivot.rotation.x = -Math.PI / 4; // faces cleanly diagonally up-and-out!
+      anchor.add(medPivot);
+
+      const medallion = new THREE.Mesh(medallionGeo, sideGoldMat);
+      medPivot.add(medallion);
 
       const badgeFront = new THREE.Mesh(badgeFaceGeo, faceMat);
-      badgeFront.position.z = 0.058;
-      grp.add(badgeFront);
+      badgeFront.position.z = 0.032;
+      medPivot.add(badgeFront);
 
       const badgeBack = new THREE.Mesh(badgeFaceGeo, faceMat);
       badgeBack.rotation.y = Math.PI;
-      badgeBack.position.z = -0.008;
-      grp.add(badgeBack);
+      badgeBack.position.z = -0.032;
+      medPivot.add(badgeBack);
 
+      // Subtle glowing halo hugging the edge medallion
       const pulseMat = trackMat(new THREE.MeshBasicMaterial({
         color: 0x74dcff,
         transparent: true,
@@ -1744,21 +2164,22 @@ export function createGift3DEngine(containerEl) {
         depthWrite: false,
       }));
       const pulseRing = new THREE.Mesh(ringGeo, pulseMat);
-      pulseRing.position.z = 0.032;
-      grp.add(pulseRing);
+      pulseRing.position.z = 0.034;
+      medPivot.add(pulseRing);
 
-      let hit = null;
-      if (interactiveSeals) {
-        hit = new THREE.Mesh(sealHitGeo, sealHitMat);
-        hit.position.z = 0.14;
-        hit.userData.sealIndex = cfg.id;
-        grp.add(hit);
-        hitTargets.push(hit);
-      }
+      // Generous invisible raycast hitbox centered directly on the edge seal
+      const hit = new THREE.Mesh(hitGeo, hitMat);
+      hit.position.set(0, 0.03, 0.03);
+      hit.userData.sealIndex = cfg.id;
+      anchor.add(hit);
+      hitTargets.push(hit);
 
       seals.push({
         cfg,
-        grp,
+        anchor,
+        topHalf,
+        sideHalf,
+        medPivot,
         pulseRing,
         pulseMat,
         hit,
@@ -1770,13 +2191,11 @@ export function createGift3DEngine(containerEl) {
     return { group, facePivots, seals, hitTargets };
   }
 
-  /**
-   * Builds the exact seamless pearl-ivory envelope with gold trim, hinged top
-   * triangular flap (opens BACKWARD into -Z!), crimson embossed wax seal
-   * (profile.initial), and strictly narrower inner golden card at z = 0.00.
-   * Reused identically inside Box 2 AND as the hero envelope in Chapter 4!
-   */
-  function createEnvelopeModel(profile, { interactive = false } = {}) {
+  // =========================================================================
+  // BUILDER 3: Hermetically Closed 3D Luxury Envelope (Sides + Bottom Sealed!)
+  // =========================================================================
+
+  function buildEnvelope(profile) {
     const group = new THREE.Group();
 
     const ivoryTex = createIvoryPaperTextures();
@@ -1786,15 +2205,13 @@ export function createGift3DEngine(containerEl) {
     trackTex(goldLiningTex);
     const waxTex = createWaxSealTexture(profile?.initial || 'G');
     trackTex(waxTex);
-    const cardTex = createStaticScratchPreviewTexture(profile);
-    trackTex(cardTex);
 
     const ivoryMat = trackMat(new THREE.MeshStandardMaterial({
       map: ivoryTex.map,
       bumpMap: ivoryTex.bumpMap,
-      bumpScale: 0.015,
+      bumpScale: 0.014,
       roughness: 0.54,
-      metalness: 0.06,
+      metalness: 0.05,
       envMapIntensity: 0.72,
     }));
 
@@ -1806,11 +2223,11 @@ export function createGift3DEngine(containerEl) {
       side: THREE.DoubleSide,
     }));
 
-    const goldEdgeMat = trackMat(new THREE.MeshStandardMaterial({
-      color: 0xd9a63c,
-      roughness: 0.22,
-      metalness: 0.94,
-      envMapIntensity: 1.6,
+    const goldTrimMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0xd4a644,
+      roughness: 0.24,
+      metalness: 0.92,
+      envMapIntensity: 1.5,
     }));
 
     const waxMatFront = trackMat(new THREE.MeshStandardMaterial({
@@ -1828,132 +2245,141 @@ export function createGift3DEngine(containerEl) {
 
     const W = ENV_W;
     const H = ENV_H;
-    const HW = W / 2;
-    const HH = H / 2;
+    const HW = W / 2;       // 1.60
+    const HH = H / 2;       // 1.04
+    const HALF_D = ENV_DEPTH / 2; // 0.086
+    const WALL = ENV_WALL_T;      // 0.024
     const FLAP_LEN = 1.24;
 
-    // 1. Back panel (z centered around -0.08, front face at -0.058)
-    const backShape = makeRoundedRectShape(W, H, 0.06);
-    const backGeo = trackGeo(new THREE.ExtrudeGeometry(backShape, {
-      depth: 0.044,
-      bevelEnabled: true,
-      bevelThickness: 0.008,
-      bevelSize: 0.008,
-      bevelSegments: 2,
-    }));
-    backGeo.translate(0, 0, -0.102);
-    group.add(new THREE.Mesh(backGeo, ivoryMat));
+    // 1. Solid Back Wall: inset slightly inside left/right/bottom walls to prevent corner z-fighting
+    const backGeo = trackGeo(new THREE.BoxGeometry(W - WALL * 1.9, H - WALL * 0.95, WALL));
+    const backWall = new THREE.Mesh(backGeo, ivoryMat);
+    backWall.position.set(0, WALL * 0.45, -HALF_D + WALL / 2);
+    group.add(backWall);
 
-    // Gold diamond-lattice inner lining facing +Z at z = -0.048
-    const innerGeo = trackGeo(new THREE.PlaneGeometry(W - 0.08, H - 0.08));
-    const innerLining = new THREE.Mesh(innerGeo, liningMat);
-    innerLining.position.z = -0.048;
+    // Gold diamond-lattice inner lining on inside of back wall facing +Z
+    const innerLining = new THREE.Mesh(
+      trackGeo(new THREE.PlaneGeometry(W - WALL * 1.95, H - WALL * 1.95)),
+      liningMat,
+    );
+    innerLining.position.set(0, WALL * 0.45, -HALF_D + WALL + 0.002);
     group.add(innerLining);
 
-    // 2. Inner Golden Scratch Card STRICTLY narrower & shorter (2.48 × 1.54 inside 3.20 × 2.08!)
-    //    Tucked cleanly at z = 0.00 between back lining (-0.048) and front pocket (+0.046..+0.082)
-    const cardGroup = new THREE.Group();
-    cardGroup.position.set(0, -0.06, 0.00);
+    // 2. SOLID LEFT SIDE WALL: seals back panel to front panel hermetically!
+    //    Spans x: [-HW, -HW + WALL], y: [-HH, +HH], z: [-HALF_D, +HALF_D]
+    const sideWallGeo = trackGeo(new THREE.BoxGeometry(WALL, H, ENV_DEPTH));
+    const leftWall = new THREE.Mesh(sideWallGeo, ivoryMat);
+    leftWall.position.set(-HW + WALL / 2, 0, 0);
+    group.add(leftWall);
 
-    const cardGeo = createScratchCardGeometry(ENV_CARD_W, ENV_CARD_H, 0.036, 0.10);
-    const cardEdgeMesh = new THREE.Mesh(cardGeo, goldEdgeMat);
-    cardGroup.add(cardEdgeMesh);
+    // 3. SOLID RIGHT SIDE WALL: seals back panel to front panel hermetically!
+    const rightWall = new THREE.Mesh(sideWallGeo, ivoryMat);
+    rightWall.position.set(HW - WALL / 2, 0, 0);
+    group.add(rightWall);
 
-    const cardFaceGeo = trackGeo(new THREE.PlaneGeometry(ENV_CARD_W - 0.12, ENV_CARD_H - 0.12));
-    const cardFaceMat = trackMat(new THREE.MeshStandardMaterial({
-      map: cardTex,
-      roughness: 0.22,
-      metalness: 0.72,
-      emissive: new THREE.Color(0x3a2400),
-      emissiveIntensity: 0.18,
-      envMapIntensity: 1.55,
-    }));
-    const cardFront = new THREE.Mesh(cardFaceGeo, cardFaceMat);
-    cardFront.position.z = 0.028;
-    cardGroup.add(cardFront);
+    // 4. SOLID BOTTOM WALL: seals back panel to front panel hermetically!
+    const bottomWall = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(W - WALL * 1.9, WALL, ENV_DEPTH)),
+      ivoryMat,
+    );
+    bottomWall.position.set(0, -HH + WALL / 2, 0);
+    group.add(bottomWall);
 
-    const cardBack = new THREE.Mesh(cardFaceGeo, cardFaceMat);
-    cardBack.rotation.y = Math.PI;
-    cardBack.position.z = -0.028;
-    cardGroup.add(cardBack);
+    // Subtle luxury gold foil edge trim along the outer side & bottom seams
+    const sideTrimGeo = trackGeo(new THREE.BoxGeometry(0.006, H - 0.01, 0.016));
+    const leftTrim = new THREE.Mesh(sideTrimGeo, goldTrimMat);
+    leftTrim.position.set(-HW - 0.001, 0, 0);
+    group.add(leftTrim);
+    const rightTrim = new THREE.Mesh(sideTrimGeo, goldTrimMat);
+    rightTrim.position.set(HW + 0.001, 0, 0);
+    group.add(rightTrim);
+    const botTrim = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(W + 0.004, 0.006, 0.016)),
+      goldTrimMat,
+    );
+    botTrim.position.set(0, -HH - 0.001, 0);
+    group.add(botTrim);
 
-    group.add(cardGroup);
-
-    // 3. Front pocket triangular panels (z = +0.048 .. +0.082, occluding card bottom cleanly!)
-    const makeTriangleGeo = (pts, depth = 0.012) => {
+    // 5. Front Pocket Panels: outer face reaches z = +HALF_D (+0.086),
+    //    inner face starts at z = +0.062 -> cavity depth = [-0.060, +0.062] = 0.122!
+    const makeTriangleGeo = (pts, depth) => {
       const sh = new THREE.Shape();
       sh.moveTo(pts[0][0], pts[0][1]);
       for (let i = 1; i < pts.length; i++) sh.lineTo(pts[i][0], pts[i][1]);
       sh.closePath();
       return trackGeo(new THREE.ExtrudeGeometry(sh, {
         depth,
-        bevelEnabled: true,
-        bevelThickness: 0.004,
-        bevelSize: 0.004,
-        bevelSegments: 1,
+        bevelEnabled: false,
       }));
     };
 
     const leftFlap = new THREE.Mesh(
-      makeTriangleGeo([[-HW, -HH], [-HW, HH], [0.14, -0.02]]),
+      makeTriangleGeo([[-HW, -HH], [-HW, HH], [0.16, -0.02]], 0.016),
       ivoryMat,
     );
-    leftFlap.position.z = 0.046;
+    leftFlap.position.z = HALF_D - 0.024; // [0.062, 0.078]
     group.add(leftFlap);
 
     const rightFlap = new THREE.Mesh(
-      makeTriangleGeo([[HW, -HH], [HW, HH], [-0.14, -0.02]]),
+      makeTriangleGeo([[HW, -HH], [HW, HH], [-0.16, -0.02]], 0.016),
       ivoryMat,
     );
-    rightFlap.position.z = 0.056;
+    rightFlap.position.z = HALF_D - 0.020; // [0.066, 0.082]
     group.add(rightFlap);
 
     const botFlap = new THREE.Mesh(
-      makeTriangleGeo([[-HW, -HH], [HW, -HH], [0, 0.20]]),
+      makeTriangleGeo([[-HW, -HH], [HW, -HH], [0, 0.22]], 0.014),
       ivoryMat,
     );
-    botFlap.position.z = 0.068;
+    botFlap.position.z = HALF_D - 0.014; // [0.072, 0.086]
     group.add(botFlap);
 
-    // Subtle crisp gold hairline trim along the pocket V edges
-    const vPoints = [
-      new THREE.Vector3(-HW + 0.01, -HH + 0.01, 0.086),
-      new THREE.Vector3(0, 0.20, 0.086),
-      new THREE.Vector3(HW - 0.01, -HH + 0.01, 0.086),
-    ];
-    const vLineGeo = trackGeo(new THREE.BufferGeometry().setFromPoints(vPoints));
+    // Crisp gold hairline trim on the front V-pocket & outer perimeter
+    const vLineGeo = trackGeo(new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-HW + 0.01, -HH + 0.01, HALF_D + 0.002),
+      new THREE.Vector3(0, 0.22, HALF_D + 0.002),
+      new THREE.Vector3(HW - 0.01, -HH + 0.01, HALF_D + 0.002),
+    ]));
     group.add(new THREE.Line(vLineGeo, trackMat(new THREE.LineBasicMaterial({ color: 0xc99632 }))));
 
-    // Gold perimeter frame hairline on front envelope edges
-    const perimPts = [
-      new THREE.Vector3(-HW + 0.02, -HH + 0.02, 0.085),
-      new THREE.Vector3(-HW + 0.02, HH - 0.02, 0.085),
-      new THREE.Vector3(HW - 0.02, HH - 0.02, 0.085),
-      new THREE.Vector3(HW - 0.02, -HH + 0.02, 0.085),
-      new THREE.Vector3(-HW + 0.02, -HH + 0.02, 0.085),
-    ];
-    const perimGeo = trackGeo(new THREE.BufferGeometry().setFromPoints(perimPts));
+    // Open U-shaped gold hairline trim (left -> bottom -> right, NO top line crossing the open mouth)
+    const perimGeo = trackGeo(new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-HW + 0.018, HH - 0.018, HALF_D + 0.002),
+      new THREE.Vector3(-HW + 0.018, -HH + 0.018, HALF_D + 0.002),
+      new THREE.Vector3(HW - 0.018, -HH + 0.018, HALF_D + 0.002),
+      new THREE.Vector3(HW - 0.018, HH - 0.018, HALF_D + 0.002),
+    ]));
     group.add(new THREE.Line(perimGeo, trackMat(new THREE.LineBasicMaterial({ color: 0xd4a644, transparent: true, opacity: 0.55 }))));
 
-    // 4. Hinged Top Triangular Flap
-    //    Starts at z = +0.084 (flush in front of pocket when closed).
-    //    When opening, glides hinge to z = -0.062 (flush with back panel) AND rotates
-    //    by POSITIVE +0.92 * PI around +X so it swings UP and BEHIND (z < -0.062)!
+    // Top crease lip (seals top edge visually while closed; folds flat/fades smoothly when opening)
+    const topEdgeCapMat = ivoryMat.clone();
+    trackMat(topEdgeCapMat);
+    const topEdgeCap = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(W - WALL * 0.6, 0.018, ENV_DEPTH)),
+      topEdgeCapMat,
+    );
+    topEdgeCap.position.set(0, HH - 0.006, 0);
+    group.add(topEdgeCap);
+
+    // 6. Hinged Top Triangular Flap (starts at z = +HALF_D, swings +0.92*PI up & behind z < -HALF_D!)
     const flapPivot = new THREE.Group();
-    flapPivot.position.set(0, HH, 0.084);
+    flapPivot.position.set(0, HH, HALF_D + 0.002);
     group.add(flapPivot);
 
-    const topOuterGeo = makeTriangleGeo([[-HW, 0], [HW, 0], [0, -FLAP_LEN]], 0.014);
-    const topOuter = new THREE.Mesh(topOuterGeo, ivoryMat);
-    topOuter.position.z = 0;
+    const topOuter = new THREE.Mesh(
+      makeTriangleGeo([[-HW, 0], [HW, 0], [0, -FLAP_LEN]], 0.014),
+      ivoryMat,
+    );
     flapPivot.add(topOuter);
 
-    const topInnerGeo = makeTriangleGeo([[-HW + 0.07, -0.02], [HW - 0.07, -0.02], [0, -FLAP_LEN + 0.10]], 0.008);
-    const topInner = new THREE.Mesh(topInnerGeo, liningMat);
-    topInner.position.z = -0.012;
+    const topInner = new THREE.Mesh(
+      makeTriangleGeo([[-HW + 0.07, -0.02], [HW - 0.07, -0.02], [0, -FLAP_LEN + 0.10]], 0.008),
+      liningMat,
+    );
+    topInner.position.z = -0.009;
     flapPivot.add(topInner);
 
-    // 5. Sculpted Crimson Embossed Wax Seal with profile.initial
+    // 7. Sculpted Crimson Embossed Wax Seal with profile.initial
     const sealGroup = new THREE.Group();
     sealGroup.position.set(0, -FLAP_LEN + 0.04, 0.036);
     flapPivot.add(sealGroup);
@@ -1979,85 +2405,75 @@ export function createGift3DEngine(containerEl) {
 
     const intactWaxGroup = new THREE.Group();
     intactWaxGroup.add(new THREE.Mesh(waxBaseGeo, waxMatSide));
-    const waxFaceGeo = trackGeo(new THREE.CircleGeometry(0.30, 32));
-    const waxFace = new THREE.Mesh(waxFaceGeo, waxMatFront);
+    const waxFace = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.30, 32)), waxMatFront);
     waxFace.position.z = 0.076;
     intactWaxGroup.add(waxFace);
     sealGroup.add(intactWaxGroup);
 
-    let waxHalo = null;
-    let haloMat = null;
-    let waxLeftHalf = null;
-    let waxRightHalf = null;
-    let envHit = null;
-
-    if (interactive) {
-      const buildWaxHalfGeo = (side) => {
-        const sh = new THREE.Shape();
-        const startA = side < 0 ? Math.PI / 2 : -Math.PI / 2;
-        const endA = side < 0 ? (3 * Math.PI) / 2 : Math.PI / 2;
-        const steps = 16;
-        for (let i = 0; i <= steps; i++) {
-          const a = startA + (i / steps) * (endA - startA);
-          const r = 0.33 + Math.sin(a * 7) * 0.018 + Math.cos(a * 5) * 0.014;
-          const x = Math.cos(a) * r;
-          const y = Math.sin(a) * r;
-          if (i === 0) sh.moveTo(x, y);
-          else sh.lineTo(x, y);
-        }
-        const crackPts = [
-          [0.018 * side, side < 0 ? -0.22 : 0.22],
-          [-0.03 * side, side < 0 ? -0.07 : 0.07],
-          [0.032 * side, side < 0 ? 0.06 : -0.06],
-          [-0.015 * side, side < 0 ? 0.20 : -0.20],
-        ];
-        for (const [cx, cy] of crackPts) sh.lineTo(cx, cy);
-        sh.closePath();
-        return trackGeo(new THREE.ExtrudeGeometry(sh, {
-          depth: 0.056,
-          bevelEnabled: true,
-          bevelThickness: 0.014,
-          bevelSize: 0.012,
-          bevelSegments: 2,
-        }));
-      };
-
-      const waxBreakGroup = new THREE.Group();
-      waxBreakGroup.position.set(0, HH - FLAP_LEN + 0.04, 0.125);
-      group.add(waxBreakGroup);
-
-      waxLeftHalf = new THREE.Mesh(buildWaxHalfGeo(-1), waxMatSide);
-      waxLeftHalf.visible = false;
-      waxBreakGroup.add(waxLeftHalf);
-
-      waxRightHalf = new THREE.Mesh(buildWaxHalfGeo(1), waxMatSide);
-      waxRightHalf.visible = false;
-      waxBreakGroup.add(waxRightHalf);
-
-      const haloGeo = trackGeo(new THREE.RingGeometry(0.36, 0.45, 32));
-      haloMat = trackMat(new THREE.MeshBasicMaterial({
-        color: 0xffd770,
-        transparent: true,
-        opacity: 0.78,
-        side: THREE.DoubleSide,
-        depthWrite: false,
+    const buildWaxHalfGeo = (side) => {
+      const sh = new THREE.Shape();
+      const startA = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+      const endA = side < 0 ? (3 * Math.PI) / 2 : Math.PI / 2;
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const a = startA + (i / steps) * (endA - startA);
+        const r = 0.33 + Math.sin(a * 7) * 0.018 + Math.cos(a * 5) * 0.014;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) sh.moveTo(x, y);
+        else sh.lineTo(x, y);
+      }
+      const crackPts = [
+        [0.018 * side, side < 0 ? -0.22 : 0.22],
+        [-0.03 * side, side < 0 ? -0.07 : 0.07],
+        [0.032 * side, side < 0 ? 0.06 : -0.06],
+        [-0.015 * side, side < 0 ? 0.20 : -0.20],
+      ];
+      for (const [cx, cy] of crackPts) sh.lineTo(cx, cy);
+      sh.closePath();
+      return trackGeo(new THREE.ExtrudeGeometry(sh, {
+        depth: 0.056,
+        bevelEnabled: true,
+        bevelThickness: 0.014,
+        bevelSize: 0.012,
+        bevelSegments: 2,
       }));
-      waxHalo = new THREE.Mesh(haloGeo, haloMat);
-      waxHalo.position.z = 0.018;
-      sealGroup.add(waxHalo);
+    };
 
-      const envHitGeo = trackGeo(new THREE.BoxGeometry(W + 0.5, H + 0.8, 0.7));
-      const envHitMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
-      envHit = new THREE.Mesh(envHitGeo, envHitMat);
-      group.add(envHit);
-    }
+    const waxBreakGroup = new THREE.Group();
+    waxBreakGroup.position.set(0, HH - FLAP_LEN + 0.04, HALF_D + 0.045);
+    group.add(waxBreakGroup);
+
+    const waxLeftHalf = new THREE.Mesh(buildWaxHalfGeo(-1), waxMatSide);
+    waxLeftHalf.visible = false;
+    waxBreakGroup.add(waxLeftHalf);
+
+    const waxRightHalf = new THREE.Mesh(buildWaxHalfGeo(1), waxMatSide);
+    waxRightHalf.visible = false;
+    waxBreakGroup.add(waxRightHalf);
+
+    const haloMat = trackMat(new THREE.MeshBasicMaterial({
+      color: 0xffd770,
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    }));
+    const waxHalo = new THREE.Mesh(trackGeo(new THREE.RingGeometry(0.36, 0.45, 32)), haloMat);
+    waxHalo.position.z = 0.018;
+    sealGroup.add(waxHalo);
+
+    const envHit = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(W + 0.45, H + 0.7, 0.65)),
+      trackMat(new THREE.MeshBasicMaterial({ visible: false })),
+    );
+    group.add(envHit);
 
     return {
       group,
-      cardGroup,
-      cardFront,
-      cardEdgeMesh,
       flapPivot,
+      topEdgeCap,
+      topEdgeCapMat,
       intactWaxGroup,
       waxFace,
       waxHalo,
@@ -2065,861 +2481,18 @@ export function createGift3DEngine(containerEl) {
       waxLeftHalf,
       waxRightHalf,
       envHit,
-      dims: { W, H, HW, HH, FLAP_LEN },
+      dims: { W, H, HW, HH, HALF_D, FLAP_LEN },
     };
   }
 
   // =========================================================================
-  // SCENE 1 — Chapter 2: La Caja Real 3D (Royal Crimson + Exact Inner Box 2!)
+  // BUILDER 4: Thick Brushed-Gold 3D Scratch Card (3.10 x 2.00 x 0.092)
   // =========================================================================
 
-  function showBox1(profile, callbacks = {}) {
-    clearActiveScene();
-    const { onProgress, onSfx, onComplete } = callbacks;
+  function buildScratchCard(profile) {
+    const group = new THREE.Group();
 
-    rootGroup = new THREE.Group();
-    scene.add(rootGroup);
-
-    const setCameraHome = () => {
-      const dist = getResponsiveDistance(9.6, 8.5);
-      camGoalPos.set(0, 1.35, dist);
-      camGoalLook.set(0, 0.22, 0);
-      baseCamPos.copy(camGoalPos);
-    };
-    setCameraHome();
-    camera.position.copy(camGoalPos);
-    camTarget.copy(camGoalLook);
-
-    orbit.rotX = 0.26;
-    orbit.targetX = 0.26;
-    orbit.rotY = -0.45;
-    orbit.targetY = -0.45;
-    orbit.velX = orbit.velY = 0;
-    orbit.minX = -0.3;
-    orbit.maxX = 0.88;
-    orbit.autoSpin = 0.16;
-
-    shadowMesh.position.set(0, -1.2, 0);
-    shadowMesh.scale.set(0.95, 0.95, 1);
-    shadowMat.opacity = 0.68;
-
-    const paperTex = createRoyalPaperTextures();
-    trackTex(paperTex.map);
-    trackTex(paperTex.bumpMap);
-    const goldTex = createGoldRibbonTexture();
-    trackTex(goldTex);
-    const tagTex = createGiftTagTexture(profile);
-    trackTex(tagTex);
-
-    const boxMat = trackMat(new THREE.MeshStandardMaterial({
-      map: paperTex.map,
-      bumpMap: paperTex.bumpMap,
-      bumpScale: 0.022,
-      roughness: 0.44,
-      metalness: 0.14,
-      envMapIntensity: 0.85,
-    }));
-
-    const velvetMat = trackMat(new THREE.MeshStandardMaterial({
-      color: 0x260510,
-      roughness: 0.92,
-      metalness: 0.05,
-    }));
-
-    const goldMat = trackMat(new THREE.MeshStandardMaterial({
-      map: goldTex,
-      color: 0xffe49c,
-      roughness: 0.24,
-      metalness: 0.92,
-      envMapIntensity: 1.5,
-    }));
-
-    const goldSolidMat = trackMat(new THREE.MeshStandardMaterial({
-      color: 0xf4c861,
-      roughness: 0.22,
-      metalness: 0.94,
-      envMapIntensity: 1.55,
-    }));
-
-    const giftPivot = new THREE.Group();
-    rootGroup.add(giftPivot);
-
-    const boxW = 1.92;
-    const boxH = 1.48;
-    const wallT = 0.14;
-
-    const bodyShape = makeRoundedRectShape(boxW, boxW, 0.14);
-    bodyShape.holes.push(makeRoundedRectHole(boxW - wallT * 2, boxW - wallT * 2, 0.06));
-    const bodyGeo = trackGeo(new THREE.ExtrudeGeometry(bodyShape, {
-      depth: boxH,
-      bevelEnabled: true,
-      bevelThickness: 0.035,
-      bevelSize: 0.03,
-      bevelSegments: 3,
-      curveSegments: 8,
-    }));
-    bodyGeo.rotateX(Math.PI / 2);
-    bodyGeo.translate(0, boxH / 2 - 0.1, 0);
-    const bodyMesh = new THREE.Mesh(bodyGeo, boxMat);
-    giftPivot.add(bodyMesh);
-
-    const floorShape = makeRoundedRectShape(boxW - 0.04, boxW - 0.04, 0.1);
-    const floorGeo = trackGeo(new THREE.ExtrudeGeometry(floorShape, {
-      depth: 0.08,
-      bevelEnabled: true,
-      bevelThickness: 0.02,
-      bevelSize: 0.02,
-      bevelSegments: 2,
-    }));
-    floorGeo.rotateX(Math.PI / 2);
-    floorGeo.translate(0, -boxH / 2 - 0.06, 0);
-    giftPivot.add(new THREE.Mesh(floorGeo, boxMat));
-
-    const velvetFloorGeo = trackGeo(new THREE.PlaneGeometry(boxW - wallT * 2.1, boxW - wallT * 2.1));
-    const velvetFloor = new THREE.Mesh(velvetFloorGeo, velvetMat);
-    velvetFloor.rotation.x = -Math.PI / 2;
-    velvetFloor.position.y = -boxH / 2 + 0.02;
-    giftPivot.add(velvetFloor);
-
-    const baseTrimShape = makeRoundedRectShape(boxW + 0.09, boxW + 0.09, 0.15);
-    const baseTrimGeo = trackGeo(new THREE.ExtrudeGeometry(baseTrimShape, {
-      depth: 0.065,
-      bevelEnabled: true,
-      bevelThickness: 0.015,
-      bevelSize: 0.015,
-      bevelSegments: 2,
-    }));
-    baseTrimGeo.rotateX(Math.PI / 2);
-    baseTrimGeo.translate(0, -boxH / 2 - 0.10, 0);
-    giftPivot.add(new THREE.Mesh(baseTrimGeo, goldSolidMat));
-
-    const seamGeo = trackGeo(new THREE.BoxGeometry(boxW - 0.06, 0.06, boxW - 0.06));
-    const seamMat = trackMat(new THREE.MeshBasicMaterial({
-      color: 0xffdd78,
-      transparent: true,
-      opacity: 0.0,
-    }));
-    const seamGlow = new THREE.Mesh(seamGeo, seamMat);
-    seamGlow.position.y = boxH / 2 - 0.09;
-    giftPivot.add(seamGlow);
-
-    // EXACT Russian-doll continuity: nestled inner object IS createBox2Model(profile)!
-    const innerBox2Model = createBox2Model(profile, { interactiveSeals: false });
-    const innerCubeGroup = innerBox2Model.group;
-    innerCubeGroup.scale.setScalar(0.58);
-    innerCubeGroup.position.y = -0.22;
-    giftPivot.add(innerCubeGroup);
-
-    // Lid Group
-    const lidGroup = new THREE.Group();
-    lidGroup.position.y = boxH / 2 - 0.08;
-    giftPivot.add(lidGroup);
-
-    const lidW = boxW + 0.18;
-    const lidH = 0.42;
-    const lidShape = makeRoundedRectShape(lidW, lidW, 0.14);
-    const lidGeo = trackGeo(new THREE.ExtrudeGeometry(lidShape, {
-      depth: lidH,
-      bevelEnabled: true,
-      bevelThickness: 0.04,
-      bevelSize: 0.035,
-      bevelSegments: 3,
-      curveSegments: 8,
-    }));
-    lidGeo.rotateX(Math.PI / 2);
-    lidGeo.translate(0, lidH - 0.08, 0);
-    const lidMesh = new THREE.Mesh(lidGeo, boxMat);
-    lidGroup.add(lidMesh);
-
-    const lidTrimShape = makeRoundedRectShape(lidW + 0.08, lidW + 0.08, 0.15);
-    const lidTrimGeo = trackGeo(new THREE.ExtrudeGeometry(lidTrimShape, {
-      depth: 0.055,
-      bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.012,
-      bevelSegments: 2,
-    }));
-    lidTrimGeo.rotateX(Math.PI / 2);
-    lidTrimGeo.translate(0, -0.06, 0);
-    lidGroup.add(new THREE.Mesh(lidTrimGeo, goldSolidMat));
-
-    // Ribbons group
-    const ribbonGroup = new THREE.Group();
-    giftPivot.add(ribbonGroup);
-
-    const rWidth = 0.28;
-    const rSpanBody = boxW + 0.085;
-    const rSpanLid = lidW + 0.09;
-
-    const bodyBandH = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rSpanBody, boxH + 0.04, rWidth)), goldMat);
-    bodyBandH.position.y = -0.10;
-    ribbonGroup.add(bodyBandH);
-
-    const bodyBandV = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rWidth, boxH + 0.04, rSpanBody)), goldMat);
-    bodyBandV.position.y = -0.10;
-    ribbonGroup.add(bodyBandV);
-
-    const lidBandY = boxH / 2 + 0.13;
-    const lidBandH = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rSpanLid, lidH + 0.08, rWidth)), goldMat);
-    lidBandH.position.y = lidBandY;
-    ribbonGroup.add(lidBandH);
-
-    const lidBandV = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rWidth, lidH + 0.08, rSpanLid)), goldMat);
-    lidBandV.position.y = lidBandY;
-    ribbonGroup.add(lidBandV);
-
-    const bowGroup = new THREE.Group();
-    bowGroup.position.set(0, boxH / 2 + lidH - 0.12, 0);
-    ribbonGroup.add(bowGroup);
-
-    function addBowLoop(angleY, scaleX, scaleY, tiltZ) {
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0.02, 0),
-        new THREE.Vector3(0.26 * scaleX, 0.24 * scaleY, 0.08),
-        new THREE.Vector3(0.68 * scaleX, 0.42 * scaleY, 0.04),
-        new THREE.Vector3(0.84 * scaleX, 0.18 * scaleY, -0.02),
-        new THREE.Vector3(0.45 * scaleX, 0.02, -0.05),
-        new THREE.Vector3(0, 0.01, 0),
-      ]);
-      const geo = trackGeo(new THREE.TubeGeometry(curve, 24, 0.095, 10, false));
-      geo.scale(1, 0.85, 1.35);
-      const mesh = new THREE.Mesh(geo, goldMat);
-      mesh.rotation.y = angleY;
-      mesh.rotation.z = tiltZ;
-      bowGroup.add(mesh);
-    }
-
-    addBowLoop(0, 1.02, 1.0, 0.06);
-    addBowLoop(Math.PI, 1.02, 1.0, 0.06);
-    addBowLoop(Math.PI / 2, 0.9, 0.88, 0.08);
-    addBowLoop(-Math.PI / 2, 0.9, 0.88, 0.08);
-    addBowLoop(0.68, 0.72, 1.15, -0.14);
-    addBowLoop(0.68 + Math.PI, 0.72, 1.15, -0.14);
-
-    for (const sign of [-1, 1]) {
-      const tailCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(sign * 0.08, 0.02, 0.12),
-        new THREE.Vector3(sign * 0.28, -0.01, 0.56),
-        new THREE.Vector3(sign * 0.44, -0.05, 0.98),
-        new THREE.Vector3(sign * 0.52, -0.26, 1.16),
-      ]);
-      const tailGeo = trackGeo(new THREE.TubeGeometry(tailCurve, 18, 0.065, 8, false));
-      tailGeo.scale(1.2, 0.28, 1);
-      bowGroup.add(new THREE.Mesh(tailGeo, goldMat));
-    }
-
-    const knotGeo = trackGeo(new THREE.SphereGeometry(0.18, 20, 16));
-    knotGeo.scale(1.2, 0.86, 1.1);
-    const knot = new THREE.Mesh(knotGeo, goldSolidMat);
-    knot.position.y = 0.1;
-    bowGroup.add(knot);
-
-    const tagPivot = new THREE.Group();
-    tagPivot.position.set(0.32, 0.06, 0.42);
-    bowGroup.add(tagPivot);
-
-    const cordCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.24, 0.02, -0.22),
-      new THREE.Vector3(-0.08, 0.06, 0.18),
-      new THREE.Vector3(0.18, -0.04, 0.52),
-      new THREE.Vector3(0.32, -0.18, 0.78),
-    ]);
-    tagPivot.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(cordCurve, 16, 0.016, 6, false)), goldSolidMat));
-
-    const tagMatFront = trackMat(new THREE.MeshStandardMaterial({
-      map: tagTex,
-      roughness: 0.46,
-      metalness: 0.08,
-    }));
-    const tagMatEdge = trackMat(new THREE.MeshStandardMaterial({
-      color: 0xc99330,
-      roughness: 0.35,
-      metalness: 0.75,
-    }));
-    const tagGeo = trackGeo(new THREE.BoxGeometry(0.96, 0.56, 0.028));
-    const tagMesh = new THREE.Mesh(tagGeo, [
-      tagMatEdge, tagMatEdge, tagMatEdge, tagMatEdge, tagMatFront, tagMatFront,
-    ]);
-    tagMesh.position.set(0.58, -0.34, 0.86);
-    tagMesh.rotation.set(-0.28, -0.12, -0.14);
-    tagPivot.add(tagMesh);
-
-    const hitSphere = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(1.75, 12, 12)),
-      trackMat(new THREE.MeshBasicMaterial({ visible: false })),
-    );
-    giftPivot.add(hitSphere);
-
-    let step = 0;
-    let ribbonsFlying = false;
-    let ribbonT = 0;
-    let shakeTime = 0;
-    let lidOpening = false;
-    let lidT = 0;
-    let completing = false;
-
-    function triggerNextStep() {
-      if (completing) return;
-
-      if (step === 0) {
-        step = 1;
-        ribbonsFlying = true;
-        ribbonT = 0;
-        spawnBurst(new THREE.Vector3(0, 1.15, 0), {
-          count: 52,
-          colors: [0xffe796, 0xffc64b, 0xffffff, 0xff8ea2],
-          speed: 3.1,
-          upBias: 1.7,
-        });
-        onSfx?.('ribbon');
-        onProgress?.(1, 3, '¡Lazo fuera! Toca la caja para aflojar la tapa');
-      } else if (step === 1) {
-        step = 2;
-        shakeTime = 0.82;
-        spawnBurst(new THREE.Vector3(0, 0.72, 0), {
-          count: 34,
-          colors: [0xffe796, 0xffcf5c, 0x87d8ff],
-          speed: 2.3,
-          upBias: 0.9,
-        });
-        onSfx?.('shake');
-        onProgress?.(2, 3, '¡Algo brilla dentro! Un toque más para abrirla');
-      } else if (step === 2) {
-        step = 3;
-        completing = true;
-        lidOpening = true;
-        lidT = 0;
-        orbit.autoSpin = 0.08;
-        orbit.targetX = 0.42;
-        orbit.targetY = -0.32;
-        const zoomDist = getResponsiveDistance(7.2, 6.2);
-        camGoalPos.set(0, 2.15, zoomDist);
-        camGoalLook.set(0, 0.54, 0);
-
-        spawnBurst(new THREE.Vector3(0, 0.85, 0), {
-          count: 95,
-          colors: [0xffe58c, 0xffffff, 0x74d1ff, 0xffbe4a],
-          speed: 4.1,
-          upBias: 2.4,
-          life: 1.45,
-        });
-        onSfx?.('openBox');
-        onProgress?.(3, 3, '¡Espera… hay otra caja dentro!');
-        scheduleTimer(() => onComplete?.(), 1150);
-      }
-    }
-
-    currentController = {
-      orbitSensitivity: 0.0085,
-      onResize: () => {
-        if (step < 3) setCameraHome();
-      },
-      getInteractiveObjects: () => [hitSphere, bodyMesh, lidMesh, tagMesh],
-      onTap: (hits) => {
-        if (hits.length > 0 || step < 3) triggerNextStep();
-      },
-      advance: triggerNextStep,
-      update: (dt, t) => {
-        giftPivot.rotation.x = orbit.rotX;
-        giftPivot.rotation.y = orbit.rotY;
-
-        const bobY = Math.sin(t * 1.9) * 0.07;
-        let shakeX = 0;
-        let shakeZ = 0;
-
-        if (shakeTime > 0) {
-          shakeTime = Math.max(0, shakeTime - dt);
-          const mag = shakeTime / 0.82;
-          shakeX = Math.sin(t * 46) * 0.09 * mag;
-          shakeZ = Math.cos(t * 52) * 0.07 * mag;
-          lidGroup.position.y = boxH / 2 - 0.08 + Math.abs(Math.sin(t * 26)) * 0.12 * mag;
-          seamMat.opacity = 0.55 + Math.sin(t * 16) * 0.25;
-          innerGlowLight.intensity = 2.8 + Math.sin(t * 14) * 1.0;
-        } else if (step === 2 && !lidOpening) {
-          lidGroup.position.y = boxH / 2 - 0.03 + Math.sin(t * 5.2) * 0.03;
-          seamMat.opacity = 0.55 + Math.sin(t * 5.2) * 0.28;
-          innerGlowLight.intensity = 2.6 + Math.sin(t * 5.2) * 0.9;
-        }
-
-        if (!ribbonsFlying) {
-          tagPivot.rotation.z = Math.sin(t * 2.1) * 0.05;
-        }
-
-        if (ribbonsFlying) {
-          ribbonT += dt;
-          const p = clamp(ribbonT / 0.95, 0, 1);
-          const e = easeOutCubic(p);
-          ribbonGroup.position.y = e * 4.4;
-          ribbonGroup.rotation.y = e * 3.8;
-          ribbonGroup.rotation.z = e * 0.55;
-          ribbonGroup.scale.setScalar(Math.max(0.01, 1 - p * 0.82));
-          if (p >= 1) ribbonGroup.visible = false;
-        }
-
-        // Subtle pulse on the real inner Box 2 seal medallions
-        for (let i = 0; i < innerBox2Model.seals.length; i++) {
-          const s = innerBox2Model.seals[i];
-          const p = (Math.sin(t * 4.2 + i * 1.4) + 1) * 0.5;
-          s.pulseRing.scale.setScalar(1 + p * 0.36);
-          s.pulseMat.opacity = 0.82 - p * 0.58;
-        }
-
-        if (lidOpening) {
-          lidT += dt;
-          const p = clamp(lidT / 0.92, 0, 1);
-          const e = easeOutCubic(p);
-          lidGroup.position.y = boxH / 2 - 0.03 + e * 3.9;
-          lidGroup.position.z = -e * 1.2;
-          lidGroup.rotation.x = -e * 1.15;
-          lidGroup.rotation.z = e * 0.45;
-          seamMat.opacity = Math.max(0, 1 - p * 2.0);
-
-          const ce = easeOutBack(clamp((lidT - 0.06) / 0.72, 0, 1));
-          innerCubeGroup.position.y = lerp(-0.22, 0.90, ce);
-          innerCubeGroup.scale.setScalar(lerp(0.58, 0.72, ce));
-          innerCubeGroup.rotation.y = t * 0.75;
-          innerCubeGroup.rotation.x = Math.sin(t * 1.2) * 0.10;
-          innerGlowLight.color.setHex(0x88d8ff);
-          innerGlowLight.intensity = lerp(3.0, 5.2, ce);
-          innerGlowLight.position.set(0, 1.0, 0.4);
-          if (p >= 0.98) lidGroup.visible = false;
-        } else {
-          innerCubeGroup.rotation.y = t * 0.55;
-        }
-
-        giftPivot.position.set(shakeX, bobY, shakeZ);
-      },
-    };
-
-    onProgress?.(0, 3, 'Toca el lazo dorado para desatarlo');
-  }
-
-  // =========================================================================
-  // SCENE 2 — Chapter 3: La Caja Espejada 3D (Mirrored Obsidian + Exact Env!)
-  // =========================================================================
-
-  function showBox2(profile, callbacks = {}) {
-    clearActiveScene();
-    const { onProgress, onSfx, onComplete } = callbacks;
-
-    rootGroup = new THREE.Group();
-    scene.add(rootGroup);
-
-    const setCameraHome = () => {
-      const dist = getResponsiveDistance(8.2, 7.7);
-      camGoalPos.set(0, 0.78, dist);
-      camGoalLook.set(0, 0.14, 0);
-      baseCamPos.copy(camGoalPos);
-    };
-    setCameraHome();
-    camera.position.copy(camGoalPos);
-    camTarget.copy(camGoalLook);
-
-    orbit.rotX = 0.24;
-    orbit.targetX = 0.24;
-    orbit.rotY = -0.32;
-    orbit.targetY = -0.32;
-    orbit.velX = orbit.velY = 0;
-    orbit.minX = -0.68;
-    orbit.maxX = 0.85;
-    orbit.autoSpin = 0.12;
-
-    shadowMesh.position.set(0, -1.35, 0);
-    shadowMesh.scale.set(0.84, 0.84, 1);
-    shadowMat.opacity = 0.62;
-
-    // Shared exact Box 2 model with interactive seals!
-    const box2Model = createBox2Model(profile, { interactiveSeals: true });
-    const cubePivot = box2Model.group;
-    rootGroup.add(cubePivot);
-
-    const { facePivots, seals, hitTargets } = box2Model;
-
-    // EXACT Russian-doll continuity: inside Box 2 sits an actual createEnvelopeModel!
-    const innerEnvModel = createEnvelopeModel(profile, { interactive: false });
-    const innerEnvGroup = innerEnvModel.group;
-    innerEnvGroup.scale.setScalar(0.35);
-    innerEnvGroup.position.set(0, 0, 0);
-    cubePivot.add(innerEnvGroup);
-
-    let brokenCount = 0;
-    let unfolding = false;
-    let unfoldT = 0;
-    let completing = false;
-
-    function nudgeTowardNextUnbroken() {
-      const next = seals.find((s) => !s.broken);
-      if (next) {
-        orbit.targetY = next.cfg.targetOrbitY;
-        orbit.targetX = 0.22;
-      }
-    }
-
-    function breakSeal(sealObj) {
-      if (!sealObj || sealObj.broken || completing) return;
-      sealObj.broken = true;
-      sealObj.breakT = 0;
-      if (sealObj.hit) sealObj.hit.visible = false;
-      brokenCount++;
-
-      const worldPos = new THREE.Vector3();
-      sealObj.grp.getWorldPosition(worldPos);
-      spawnBurst(worldPos, {
-        count: 46,
-        colors: [0x6fd8ff, 0xffe48e, 0xffffff],
-        speed: 3.1,
-        upBias: 1.0,
-        life: 1.0,
-      });
-      onSfx?.('seal');
-
-      if (brokenCount < 3) {
-        const msg = brokenCount === 1
-          ? '¡Bien! Gira el cubo para encontrar los otros 2'
-          : '¡Solo falta 1 precinto! Sigue girando el cubo';
-        onProgress?.(brokenCount, 3, msg);
-        nudgeTowardNextUnbroken();
-      } else {
-        completing = true;
-        unfolding = true;
-        unfoldT = 0;
-        orbit.autoSpin = 0.08;
-        orbit.targetX = 0.34;
-        orbit.targetY = -0.14;
-        const zoomDist = getResponsiveDistance(7.8, 6.8);
-        camGoalPos.set(0, 1.24, zoomDist);
-        camGoalLook.set(0, 0.42, 0);
-
-        spawnBurst(new THREE.Vector3(0, 0.35, 0), {
-          count: 100,
-          colors: [0xffe58c, 0x74d1ff, 0xffffff, 0xffc64b],
-          speed: 4.3,
-          upBias: 1.9,
-          life: 1.4,
-        });
-        onSfx?.('openBox');
-        onProgress?.(3, 3, '¡Abierta! Mira lo que escondía dentro...');
-        scheduleTimer(() => onComplete?.(), 1100);
-      }
-    }
-
-    function advanceActionBox2() {
-      if (completing) return;
-      const next = seals.find((s) => !s.broken);
-      if (!next) return;
-      orbit.targetY = next.cfg.targetOrbitY;
-      breakSeal(next);
-    }
-
-    currentController = {
-      orbitSensitivity: 0.0095,
-      onResize: () => {
-        if (!unfolding) setCameraHome();
-      },
-      getInteractiveObjects: () => hitTargets.filter((h) => h.visible),
-      onTap: (hits) => {
-        if (hits.length > 0) {
-          const idx = hits[0].object.userData.sealIndex;
-          breakSeal(seals[idx]);
-        }
-      },
-      advance: advanceActionBox2,
-      update: (dt, t) => {
-        cubePivot.rotation.x = orbit.rotX;
-        cubePivot.rotation.y = orbit.rotY;
-        cubePivot.position.y = Math.sin(t * 2.0) * 0.075;
-
-        for (let i = 0; i < seals.length; i++) {
-          const s = seals[i];
-          if (!s.broken) {
-            const p = (Math.sin(t * 4.2 + i * 1.4) + 1) * 0.5;
-            s.pulseRing.scale.setScalar(1 + p * 0.42);
-            s.pulseMat.opacity = 0.85 - p * 0.62;
-          } else if (s.grp.visible) {
-            s.breakT += dt;
-            const p = clamp(s.breakT / 0.55, 0, 1);
-            const e = easeOutCubic(p);
-            const dir = s.cfg.id === 0 ? new THREE.Vector3(0, 1.4, 2.2)
-              : s.cfg.id === 1 ? new THREE.Vector3(2.2, 1.4, 0)
-              : new THREE.Vector3(-0.6, 1.4, -2.2);
-            s.grp.position.x = s.cfg.localPos.x + dir.x * e * 0.7;
-            s.grp.position.y = s.cfg.localPos.y + dir.y * e * 0.7;
-            s.grp.position.z = s.cfg.localPos.z + dir.z * e * 0.7;
-            s.grp.rotation.z += dt * 7;
-            s.grp.scale.setScalar(Math.max(0.01, 1 - p * 0.95));
-            if (p >= 1) s.grp.visible = false;
-          }
-        }
-
-        if (unfolding) {
-          unfoldT += dt;
-          const p = clamp(unfoldT / 0.85, 0, 1);
-          const e = easeOutBack(p);
-          const openAngle = e * (Math.PI * 0.54);
-          facePivots.front.rotation.x = openAngle;
-          facePivots.back.rotation.x = -openAngle;
-          facePivots.right.rotation.z = -openAngle;
-          facePivots.left.rotation.z = openAngle;
-          facePivots.top.rotation.x = -e * (Math.PI * 0.82);
-
-          innerGlowLight.color.setHex(0xffd676);
-          innerGlowLight.intensity = lerp(1.2, 5.4, clamp(p, 0, 1));
-          const envScale = lerp(0.35, 0.52, easeOutCubic(p));
-          innerEnvGroup.scale.setScalar(envScale);
-          innerEnvGroup.position.y = lerp(0, 0.86, easeOutCubic(p));
-          innerEnvGroup.rotation.y = lerp(t * 0.65, 0.14, clamp(p * 1.15, 0, 1));
-          innerEnvGroup.rotation.x = lerp(0, -0.22, clamp(p, 0, 1));
-        } else {
-          innerEnvGroup.rotation.y = t * 0.65;
-          innerGlowLight.color.setHex(0x69cbff);
-          innerGlowLight.intensity = 1.1 + Math.sin(t * 3.0) * 0.35;
-        }
-      },
-    };
-
-    onProgress?.(0, 3, 'Gira la caja 3D con el dedo y rompe los 3 precintos (0/3)');
-  }
-
-  // =========================================================================
-  // SCENE 3 — Chapter 4: El Sobre Real Lacrado 3D (ZERO Clipping!)
-  // =========================================================================
-
-  function showEnvelope(profile, callbacks = {}) {
-    clearActiveScene();
-    const { onProgress, onSfx, onComplete } = callbacks;
-
-    rootGroup = new THREE.Group();
-    scene.add(rootGroup);
-
-    let stage = 0; // 0: sealed, 1: opened + card peeking, 2: card sliding out
-    let openT = 0;
-    let pullT = 0;
-    let sealBreakT = 0;
-    let completing = false;
-
-    const applyEnvelopeCamera = (snap = false) => {
-      const { camPos, lookPos } = getEnvelopeCameraGoal(stage >= 1);
-      camGoalPos.copy(camPos);
-      camGoalLook.copy(lookPos);
-      baseCamPos.copy(camPos);
-      if (snap) {
-        camera.position.copy(camPos);
-        camTarget.copy(lookPos);
-      }
-    };
-    applyEnvelopeCamera(true);
-
-    orbit.rotX = 0.05;
-    orbit.targetX = 0.05;
-    orbit.rotY = -0.10;
-    orbit.targetY = -0.10;
-    orbit.velX = orbit.velY = 0;
-    orbit.minX = -0.35;
-    orbit.maxX = 0.45;
-    orbit.autoSpin = 0.0;
-
-    shadowMesh.position.set(0, -1.62, 0);
-    shadowMesh.scale.set(1.18, 0.66, 1);
-    shadowMat.opacity = 0.56;
-
-    const envModel = createEnvelopeModel(profile, { interactive: true });
-    const envPivot = envModel.group;
-    rootGroup.add(envPivot);
-
-    const {
-      cardGroup,
-      cardFront,
-      cardEdgeMesh,
-      flapPivot,
-      intactWaxGroup,
-      waxFace,
-      waxHalo,
-      haloMat,
-      waxLeftHalf,
-      waxRightHalf,
-      envHit,
-      dims: { HH },
-    } = envModel;
-
-    function triggerStage() {
-      if (completing) return;
-
-      if (stage === 0) {
-        stage = 1;
-        openT = 0;
-        sealBreakT = 0;
-        intactWaxGroup.visible = false;
-        if (waxHalo) waxHalo.visible = false;
-        if (waxLeftHalf) waxLeftHalf.visible = true;
-        if (waxRightHalf) waxRightHalf.visible = true;
-
-        orbit.targetX = 0.02;
-        orbit.targetY = 0.0;
-        applyEnvelopeCamera(false);
-
-        innerGlowLight.color.setHex(0xffe084);
-        innerGlowLight.intensity = 2.6;
-
-        spawnBurst(new THREE.Vector3(0, -0.1, 0.30), {
-          count: 54,
-          colors: [0xe0324c, 0xffe48e, 0xffffff, 0xff8a7a],
-          speed: 3.1,
-          upBias: 1.35,
-        });
-        onSfx?.('wax');
-        onProgress?.(1, '¡Sello roto! Desliza hacia arriba o toca la tarjeta');
-      } else if (stage === 1) {
-        stage = 2;
-        completing = true;
-        pullT = 0;
-        spawnBurst(new THREE.Vector3(0, 0.75, 0.4), {
-          count: 72,
-          colors: [0xffe796, 0xffffff, 0xffc64b, 0x86dbff],
-          speed: 3.4,
-          upBias: 1.8,
-          life: 1.15,
-        });
-        onSfx?.('cardSlide');
-        onProgress?.(2, '¡Tarjeta extraída!');
-        scheduleTimer(() => onComplete?.(), 820);
-      }
-    }
-
-    currentController = {
-      orbitSensitivity: 0.0046,
-      onResize: () => applyEnvelopeCamera(false),
-      getInteractiveObjects: () => [envHit, cardFront, cardEdgeMesh, waxFace].filter(Boolean),
-      onTap: () => triggerStage(),
-      onSwipeUp: () => {
-        if (stage === 1) triggerStage();
-      },
-      advance: triggerStage,
-      update: (dt, t) => {
-        envPivot.rotation.x = orbit.rotX;
-        envPivot.rotation.y = orbit.rotY;
-        const bob = stage === 2 ? 0 : Math.sin(t * 1.65) * 0.045;
-        envPivot.position.y = stage === 2 ? envPivot.position.y : bob;
-
-        if (stage === 0 && waxHalo && haloMat) {
-          const p = (Math.sin(t * 3.8) + 1) * 0.5;
-          waxHalo.scale.setScalar(1 + p * 0.28);
-          haloMat.opacity = 0.78 - p * 0.55;
-        }
-
-        if (stage >= 1) {
-          // Wax halves crack outward
-          sealBreakT += dt;
-          const sp = clamp(sealBreakT / 0.72, 0, 1);
-          const se = easeOutCubic(sp);
-          if (waxLeftHalf && waxRightHalf) {
-            waxLeftHalf.position.set(-0.08 - se * 1.6, -se * 1.35 + Math.sin(sp * Math.PI) * 0.62, se * 1.85);
-            waxLeftHalf.rotation.set(se * 3.2, -se * 2.5, se * 3.8);
-            waxRightHalf.position.set(0.08 + se * 1.65, -se * 1.30 + Math.sin(sp * Math.PI) * 0.68, se * 1.95);
-            waxRightHalf.rotation.set(-se * 2.8, se * 2.9, -se * 3.5);
-            if (sp >= 1) {
-              waxLeftHalf.visible = false;
-              waxRightHalf.visible = false;
-            }
-          }
-
-          // Top flap hinge smoothly glides from front (+0.084) to back (-0.062)
-          // AND rotates POSITIVE around +X (+0.92 * PI) so it swings UP and BEHIND (-Z)!
-          openT += dt;
-          const fp = clamp(openT / 0.62, 0, 1);
-          const fe = easeOutBack(fp);
-          const hingeShift = easeInOutCubic(clamp(openT / 0.30, 0, 1));
-          flapPivot.position.z = lerp(0.084, -0.062, hingeShift);
-          flapPivot.rotation.x = Math.min(Math.PI * 0.98, fe * (Math.PI * 0.92));
-
-          // Card waits until flap is well behind -Z before sliding up at z = 0.00!
-          if (stage === 1) {
-            const cp = easeOutBack(clamp((openT - 0.28) / 0.56, 0, 1));
-            // Max y = +0.68 -> card top is +1.45 (well below open flap tip +2.26!)
-            // card bottom is -0.09 (still cleanly tucked behind pocket lip!)
-            cardGroup.position.y = lerp(-0.06, 0.68, cp) + Math.sin(t * 3.0) * 0.025;
-            cardGroup.position.z = 0.00;
-            innerGlowLight.intensity = 2.0 + Math.sin(t * 3.0) * 0.55;
-          }
-        }
-
-        if (stage === 2) {
-          // Two-phase physical extraction:
-          // Phase 1: slide cleanly UP at z = 0.00 until bottom clears envelope top (+HH)
-          // Phase 2: glide forward toward camera and settle at center
-          pullT += dt;
-          const p = clamp(pullT / 0.78, 0, 1);
-          const upPhase = easeOutCubic(clamp(p / 0.44, 0, 1));
-          const fwdPhase = easeInOutCubic(clamp((p - 0.38) / 0.62, 0, 1));
-
-          const clearTopY = HH + ENV_CARD_H * 0.5 + 0.14; // +1.95
-          cardGroup.position.y = lerp(0.68, clearTopY, upPhase) - fwdPhase * 1.38;
-          cardGroup.position.z = lerp(0.00, 1.55, fwdPhase);
-          cardGroup.rotation.x = lerp(0, -0.04, fwdPhase);
-          cardGroup.scale.setScalar(lerp(1.0, 1.15, fwdPhase));
-
-          envPivot.position.y = lerp(0, -0.95, fwdPhase);
-          envPivot.rotation.x = lerp(orbit.rotX, 0.34, fwdPhase);
-          innerGlowLight.intensity = lerp(2.5, 4.8, fwdPhase);
-        }
-      },
-    };
-
-    onProgress?.(0, 'Toca el sello de lacre para abrir el sobre');
-  }
-
-  // =========================================================================
-  // SCENE 4 — Chapter 5: True 3D Scratch-Off Card in Three.js!
-  // =========================================================================
-
-  function showScratchCard(profile, callbacks = {}) {
-    clearActiveScene();
-    const {
-      onProgress,
-      onFrontRevealed,
-      onFlipped,
-      onBackRevealed,
-      onSfx,
-      onComplete,
-    } = callbacks;
-
-    rootGroup = new THREE.Group();
-    scene.add(rootGroup);
-
-    let flipped = false;
-    let flipping = false;
-    let flipT = 0;
-    let frontCleared = false;
-    let backCleared = false;
-    let frontFadeT = 0;
-    let backFadeT = 0;
-    let celebrating = false;
-    let celebrateT = 0;
-    let advanceFrontCount = 0;
-    let advanceBackCount = 0;
-
-    const applyScratchCamera = (snap = false) => {
-      const { camPos, lookPos } = getScratchCardCameraGoal(celebrating);
-      camGoalPos.copy(camPos);
-      camGoalLook.copy(lookPos);
-      baseCamPos.copy(camPos);
-      if (snap) {
-        camera.position.copy(camPos);
-        camTarget.copy(lookPos);
-      }
-    };
-    applyScratchCamera(true);
-
-    shadowMesh.position.set(0, -1.62, 0);
-    shadowMesh.scale.set(1.05, 0.56, 1);
-    shadowMat.opacity = 0.44;
-
-    // Thick brushed metallic gold 3D card body
-    const cardPivot = new THREE.Group();
-    rootGroup.add(cardPivot);
-
-    const goldBump = createBrushedGoldBumpTexture();
-    trackTex(goldBump);
-
+    const goldBump = trackTex(createBrushedGoldBumpTexture());
     const goldFrameMat = trackMat(new THREE.MeshStandardMaterial({
       color: 0xf4c75c,
       bumpMap: goldBump,
@@ -2934,36 +2507,38 @@ export function createGift3DEngine(containerEl) {
       SCRATCH_CARD_H,
       SCRATCH_CARD_DEPTH,
       0.16,
+      0.012,
     );
     const cardBodyMesh = new THREE.Mesh(cardBodyGeo, goldFrameMat);
-    cardPivot.add(cardBodyMesh);
+    group.add(cardBodyMesh);
 
-    // Inner recessed bevel trim hairline on both sides
-    const padW = SCRATCH_CARD_W - 0.22; // 2.88
-    const padH = SCRATCH_CARD_H - 0.22; // 1.78
+    const padW = SCRATCH_CARD_W - 0.22;
+    const padH = SCRATCH_CARD_H - 0.22;
     const bezelBorderGeo = trackGeo(new THREE.PlaneGeometry(padW + 0.06, padH + 0.06));
     const bezelBorderMat = trackMat(new THREE.MeshStandardMaterial({
       color: 0x3b2408,
       roughness: 0.45,
       metalness: 0.72,
     }));
+
+    // Local z offsets fit strictly inside envelope cavity ([-0.062, +0.062]) when scaled 0.78!
+    const faceZ = SCRATCH_CARD_DEPTH / 2 + 0.015; // 0.061 * 0.78 = 0.0476 < 0.062
     const frontBezel = new THREE.Mesh(bezelBorderGeo, bezelBorderMat);
-    frontBezel.position.z = SCRATCH_CARD_DEPTH / 2 + 0.015;
-    cardPivot.add(frontBezel);
+    frontBezel.position.z = faceZ - 0.002;
+    group.add(frontBezel);
 
     const backBezel = new THREE.Mesh(bezelBorderGeo, bezelBorderMat);
     backBezel.rotation.y = Math.PI;
-    backBezel.position.z = -(SCRATCH_CARD_DEPTH / 2 + 0.015);
-    cardPivot.add(backBezel);
+    backBezel.position.z = -(faceZ - 0.002);
+    group.add(backBezel);
 
-    // High-res 1024×640 scratchable CanvasTexture system for both faces
     const TEX_W = 1024;
     const TEX_H = 640;
 
     function createFaceSurface(variant) {
-      const underCanvas = variant === 'back'
-        ? drawBackUnderCanvas(TEX_W, TEX_H)
-        : drawFrontUnderCanvas(TEX_W, TEX_H);
+      const underCanvas = createCanvas(TEX_W, TEX_H);
+      if (variant === 'back') paintBackUnderCanvas(underCanvas);
+      else paintFrontUnderCanvas(underCanvas);
 
       const foilCanvas = createCanvas(TEX_W, TEX_H);
       const foilCtx = foilCanvas.getContext('2d', { willReadFrequently: true });
@@ -2972,12 +2547,15 @@ export function createGift3DEngine(containerEl) {
       const compCanvas = createCanvas(TEX_W, TEX_H);
       const compCtx = compCanvas.getContext('2d');
 
-      const tex = new THREE.CanvasTexture(compCanvas);
+      const tex = trackTex(new THREE.CanvasTexture(compCanvas));
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
-      trackTex(tex);
 
-      const recomposite = (foilAlpha = 1) => {
+      let touched = false;
+      let currentAlpha = 1;
+
+      const recomposite = (foilAlpha = currentAlpha) => {
+        currentAlpha = foilAlpha;
         compCtx.clearRect(0, 0, TEX_W, TEX_H);
         compCtx.drawImage(underCanvas, 0, 0);
         if (foilAlpha > 0.005) {
@@ -2990,6 +2568,7 @@ export function createGift3DEngine(containerEl) {
       };
 
       const eraseCircle = (cx, cy, radius = 56) => {
+        touched = true;
         foilCtx.save();
         foilCtx.globalCompositeOperation = 'destination-out';
         foilCtx.beginPath();
@@ -2999,6 +2578,7 @@ export function createGift3DEngine(containerEl) {
       };
 
       const eraseStroke = (x1, y1, x2, y2, width = 112) => {
+        touched = true;
         foilCtx.save();
         foilCtx.globalCompositeOperation = 'destination-out';
         foilCtx.lineCap = 'round';
@@ -3012,7 +2592,6 @@ export function createGift3DEngine(containerEl) {
       };
 
       const measureRatio = () => {
-        // Sample inner 88% box with stride 8px (fast & forgiving corners!)
         const x0 = Math.floor(TEX_W * 0.06);
         const y0 = Math.floor(TEX_H * 0.06);
         const sw = Math.floor(TEX_W * 0.88);
@@ -3031,18 +2610,25 @@ export function createGift3DEngine(containerEl) {
         return total > 0 ? erased / total : 0;
       };
 
+      const repaintFonts = () => {
+        if (variant === 'back') paintBackUnderCanvas(underCanvas);
+        else paintFrontUnderCanvas(underCanvas);
+        if (!touched) {
+          paintScratchFoilCanvas(foilCtx, TEX_W, TEX_H, variant, profile);
+        }
+        recomposite(currentAlpha);
+      };
+
       recomposite(1);
 
       return {
-        variant,
-        foilCanvas,
         foilCtx,
-        compCanvas,
         tex,
         recomposite,
         eraseCircle,
         eraseStroke,
         measureRatio,
+        repaintFonts,
       };
     }
 
@@ -3057,64 +2643,178 @@ export function createGift3DEngine(containerEl) {
       metalness: 0.32,
       envMapIntensity: 1.05,
     }));
-    const frontScratchMesh = new THREE.Mesh(padGeo, frontPadMat);
-    frontScratchMesh.position.z = SCRATCH_CARD_DEPTH / 2 + 0.019;
-    frontScratchMesh.userData.side = 'front';
-    cardPivot.add(frontScratchMesh);
+    const frontMesh = new THREE.Mesh(padGeo, frontPadMat);
+    frontMesh.position.z = faceZ;
+    group.add(frontMesh);
 
     const backPadMat = trackMat(new THREE.MeshStandardMaterial({
       map: backSurface.tex,
       roughness: 0.28,
       metalness: 0.30,
-      envMapIntensity: 1.10,
+      envMapIntensity: 1.12,
     }));
-    const backScratchMesh = new THREE.Mesh(padGeo, backPadMat);
-    backScratchMesh.rotation.y = Math.PI;
-    backScratchMesh.position.z = -(SCRATCH_CARD_DEPTH / 2 + 0.019);
-    backScratchMesh.userData.side = 'back';
-    cardPivot.add(backScratchMesh);
+    const backMesh = new THREE.Mesh(padGeo, backPadMat);
+    backMesh.rotation.y = Math.PI;
+    backMesh.position.z = -faceZ;
+    group.add(backMesh);
 
-    // Subtle glowing edge aura once revealed on Cara B
-    innerGlowLight.color.setHex(0xffd268);
-    innerGlowLight.intensity = 1.6;
-    innerGlowLight.position.set(0, 0.2, 2.2);
+    return {
+      group,
+      frontMesh,
+      backMesh,
+      frontSurface,
+      backSurface,
+      cardBodyMesh,
+      repaintFonts: () => {
+        frontSurface.repaintFonts();
+        backSurface.repaintFonts();
+      },
+    };
+  }
 
-    // Interactive tilt & scratching state
-    let tiltX = 0.0;
-    let tiltY = 0.0;
-    let targetTiltX = 0.04;
-    let targetTiltY = -0.05;
+  // =========================================================================
+  // MAIN SEAMLESS ONE-SHOT SEQUENCE CONTROLLER
+  // =========================================================================
+
+  function startSequence(profile = {}, callbacks = {}) {
+    clearSequence();
+    const myToken = seqToken;
+
+    const { onPhaseChange, onSfx, onComplete, onUserInteract } = callbacks;
+
+    rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    // Build all 4 nested physical objects ONCE in the exact same 3D scene!
+    const box1 = buildBox1(profile);
+    const box2 = buildBox2();
+    const env = buildEnvelope(profile);
+    const card = buildScratchCard(profile);
+
+    // True Russian-doll physical nesting:
+    //   rootGroup -> box1 -> box2 -> env -> card
+    rootGroup.add(box1.group);
+
+    box2.group.scale.setScalar(0.55);
+    box2.group.position.set(0, -0.22, 0);
+    box1.group.add(box2.group);
+
+    env.group.scale.setScalar(0.36);
+    env.group.position.set(0, 0, 0);
+    box2.group.add(env.group);
+
+    card.group.scale.setScalar(ENV_INNER_CARD_SCALE);
+    card.group.position.set(0, -0.06, 0);
+    env.group.add(card.group);
+
+    // If web fonts finish loading slightly after start, refresh crisp Canvas text safely
+    if (document.fonts && typeof document.fonts.ready?.then === 'function') {
+      document.fonts.ready.then(() => {
+        if (disposed || myToken !== seqToken) return;
+        box1.repaintFonts();
+        card.repaintFonts();
+      });
+    }
+
+    // Faders for seamless cross-dissolve exit during handoffs
+    let box1Fader = null;
+    let box2Fader = null;
+    let envFader = null;
+
+    // Initial Box 1 camera & orbit setup
+    const b1Goal = getBox1CameraGoal();
+    camGoalPos.copy(b1Goal.camPos);
+    camGoalLook.copy(b1Goal.lookPos);
+    camera.position.copy(camGoalPos);
+    camTarget.copy(camGoalLook);
+
+    orbit.rotX = 0.26;
+    orbit.targetX = 0.26;
+    orbit.rotY = -0.45;
+    orbit.targetY = -0.45;
+    orbit.velX = orbit.velY = 0;
+    orbit.minX = -0.30;
+    orbit.maxX = 0.88;
+    orbit.autoSpin = 0.14;
+
+    shadowMesh.position.set(0, -1.20, 0);
+    shadowMesh.scale.set(0.95, 0.95, 1);
+    shadowMat.opacity = 0.66;
+
+    // Sequence state machine
+    let phase = 'box1';
+    // Possible phases:
+    //   'box1' -> 'trans_b1_b2' -> 'box2' -> 'trans_b2_env'
+    //   -> 'envelope' -> 'envelopeOpen' -> 'trans_env_scratch'
+    //   -> 'scratchFront' -> 'scratchFrontRevealed' -> 'scratchFlip'
+    //   -> 'scratchBack' -> 'scratchBackRevealed'
+
+    // Box 1 internal state
+    let box1Step = 0;
+    let ribbonsFlying = false;
+    let ribbonT = 0;
+    let box1ShakeT = 0;
+    let lidT = 0;
+
+    // Transition B1 -> B2
+    let transT = 0;
+    const tStartPos = new THREE.Vector3();
+    const tStartQuat = new THREE.Quaternion();
+    const tTargetQuat = new THREE.Quaternion();
+    const tStartScale = new THREE.Vector3();
+    const tEndScale = new THREE.Vector3();
+    let detachedInPhase = false;
+
+    // Box 2 internal state
+    let box2Broken = 0;
+    let box2ShakeT = 0;
+    let box2UnfoldT = 0;
+
+    // Envelope internal state
+    let envOpenT = 0;
+    let waxBreakT = 0;
+    let envPullT = 0;
+
+    // Scratch Card internal state
+    let scratchFlipped = false;
+    let flipT = 0;
+    let frontCleared = false;
+    let backCleared = false;
+    let frontFadeT = 0;
+    let backFadeT = 0;
+    let celebrateT = 0;
+    let advFrontCount = 0;
+    let advBackCount = 0;
+    let tiltX = 0;
+    let tiltY = 0;
+    let targetTiltX = 0.03;
+    let targetTiltY = -0.04;
     let isScratching = false;
     let isTiltDragging = false;
     let lastPx = 0;
     let lastPy = 0;
-    let lastTiltX = 0;
-    let lastTiltY = 0;
-    let scratchStartX = 0;
-    let scratchStartY = 0;
+    let lastTiltClientX = 0;
+    let lastTiltClientY = 0;
+    let scratchDownX = 0;
+    let scratchDownY = 0;
     let lastSampleTime = 0;
     let lastSfxTime = 0;
     let swipeFlipSent = false;
     let frontRevealedAt = 0;
     let pointerDownAfterReveal = false;
 
-    function getActiveSide() {
-      return flipped ? 'back' : 'front';
+    function getActiveCardMesh() {
+      return scratchFlipped ? card.backMesh : card.frontMesh;
     }
 
-    function getActiveSurface() {
-      return flipped ? backSurface : frontSurface;
+    function getActiveCardSurface() {
+      return scratchFlipped ? card.backSurface : card.frontSurface;
     }
 
-    function getActiveMesh() {
-      return flipped ? backScratchMesh : frontScratchMesh;
-    }
-
-    function emitFoilFlakes(worldPoint, variant, count = 7) {
-      const colors = variant === 'back'
-        ? [0xe6f6ff, 0x72c8ff, 0xcabaff, 0xffe89e, 0xffffff]
+    function emitFoilFlakes(worldPoint, isBack, count = 7) {
+      const colors = isBack
+        ? [0xe6f6ff, 0x80caff, 0xffe89e, 0xffffff]
         : [0xfff5cb, 0xffd96c, 0xf2b538, 0xffffff];
-      const zDir = variant === 'back' ? 1.1 : 1.1;
       spawnBurst(worldPoint, {
         count,
         colors,
@@ -3123,123 +2823,8 @@ export function createGift3DEngine(containerEl) {
         gravity: 3.4,
         life: 0.62,
         spread: 0.12,
-        zBias: zDir,
+        zBias: 1.1,
       });
-    }
-
-    function checkSideProgress(force = false) {
-      const now = performance.now();
-      if (!force && now - lastSampleTime < 110) return;
-      lastSampleTime = now;
-
-      const side = getActiveSide();
-      const surf = getActiveSurface();
-      if (side === 'front' && frontCleared) return;
-      if (side === 'back' && backCleared) return;
-
-      const ratio = surf.measureRatio();
-      const pct = Math.min(100, Math.round(ratio * 100));
-      onProgress?.(side, pct);
-
-      if (side === 'front' && ratio >= 0.42) {
-        frontCleared = true;
-        frontRevealedAt = performance.now();
-        pointerDownAfterReveal = false;
-        frontFadeT = 0;
-        isScratching = false;
-        spawnBurst(new THREE.Vector3(0, 0, 0.25), {
-          count: 42,
-          colors: [0xffe796, 0xffc64b, 0xffffff],
-          speed: 2.8,
-          upBias: 1.1,
-          life: 0.9,
-        });
-        onProgress?.('front', 100);
-        onSfx?.('troll');
-        onFrontRevealed?.();
-      } else if (side === 'back' && ratio >= 0.38) {
-        backCleared = true;
-        backFadeT = 0;
-        isScratching = false;
-        celebrating = true;
-        celebrateT = 0;
-        applyScratchCamera(false);
-        innerGlowLight.color.setHex(0x7fd4ff);
-        innerGlowLight.intensity = 4.2;
-
-        spawnBurst(new THREE.Vector3(0, 0.1, 0.35), {
-          count: 110,
-          colors: [0x72c8ff, 0xffe58c, 0xffffff, 0xbfeaff, 0xffc64b],
-          speed: 4.5,
-          upBias: 2.0,
-          life: 1.45,
-          spread: 0.45,
-        });
-        onProgress?.('back', 100);
-        onSfx?.('fanfare');
-        onBackRevealed?.();
-        scheduleTimer(() => onComplete?.(), 1050);
-      }
-    }
-
-    function flipCard() {
-      if (flipping || flipped || disposed) return;
-      flipping = true;
-      flipT = 0;
-      isScratching = false;
-      isTiltDragging = false;
-      onSfx?.('flip');
-    }
-    activeFlipFn = flipCard;
-
-    function autoAdvanceScratch() {
-      if (flipping || celebrating) return;
-      if (!flipped) {
-        if (!frontCleared) {
-          advanceFrontCount++;
-          if (advanceFrontCount === 1) {
-            // Satisfying sweeping diagonal band (~26% erased)
-            frontSurface.eraseStroke(160, 190, 860, 440, 165);
-            frontSurface.eraseStroke(220, 440, 780, 210, 145);
-            frontSurface.recomposite(1);
-            spawnBurst(new THREE.Vector3(0, 0, 0.25), {
-              count: 28,
-              colors: [0xffe796, 0xffd05c, 0xffffff],
-              speed: 2.3,
-              upBias: 0.9,
-              life: 0.7,
-            });
-            onSfx?.('scratch');
-            checkSideProgress(true);
-          } else {
-            frontSurface.foilCtx.clearRect(0, 0, TEX_W, TEX_H);
-            frontSurface.recomposite(0);
-            checkSideProgress(true);
-          }
-        } else {
-          flipCard();
-        }
-      } else if (!backCleared) {
-        advanceBackCount++;
-        if (advanceBackCount === 1) {
-          backSurface.eraseStroke(160, 210, 860, 420, 155);
-          backSurface.eraseStroke(200, 430, 800, 190, 140);
-          backSurface.recomposite(1);
-          spawnBurst(new THREE.Vector3(0, 0, 0.25), {
-            count: 30,
-            colors: [0x82d2ff, 0xffe89e, 0xffffff],
-            speed: 2.4,
-            upBias: 0.9,
-            life: 0.75,
-          });
-          onSfx?.('scratch');
-          checkSideProgress(true);
-        } else {
-          backSurface.foilCtx.clearRect(0, 0, TEX_W, TEX_H);
-          backSurface.recomposite(0);
-          checkSideProgress(true);
-        }
-      }
     }
 
     function maybePlayScratchSfx() {
@@ -3250,82 +2835,354 @@ export function createGift3DEngine(containerEl) {
       }
     }
 
-    currentController = {
-      disableOrbit: true,
-      onResize: () => applyScratchCamera(false),
-      getInteractiveObjects: () => [getActiveMesh()],
-      onPointerDown: (e, rc) => {
-        if (flipping || celebrating) return true;
-        scratchStartX = e.clientX;
-        scratchStartY = e.clientY;
+    function checkScratchRatio(force = false) {
+      const now = performance.now();
+      if (!force && now - lastSampleTime < 110) return;
+      lastSampleTime = now;
+
+      const isBack = scratchFlipped;
+      if (!isBack && frontCleared) return;
+      if (isBack && backCleared) return;
+
+      const ratio = getActiveCardSurface().measureRatio();
+      if (!isBack && ratio >= 0.42) {
+        frontCleared = true;
+        frontRevealedAt = performance.now();
+        pointerDownAfterReveal = false;
+        frontFadeT = 0;
+        isScratching = false;
+        phase = 'scratchFrontRevealed';
+        spawnBurst(new THREE.Vector3(0, 0, 0.25), {
+          count: 42,
+          colors: [0xffe796, 0xffc64b, 0xffffff],
+          speed: 2.8,
+          upBias: 1.1,
+          life: 0.9,
+        });
+        onSfx?.('troll');
+        onPhaseChange?.('scratchFrontRevealed');
+      } else if (isBack && ratio >= 0.38) {
+        backCleared = true;
+        backFadeT = 0;
+        isScratching = false;
+        celebrateT = 0;
+        phase = 'scratchBackRevealed';
+
+        const goal = getScratchCardCameraGoal(true);
+        camGoalPos.copy(goal.camPos);
+        camGoalLook.copy(goal.lookPos);
+        innerGlowLight.color.setHex(0x7fd4ff);
+        innerGlowLight.intensity = 4.2;
+
+        spawnBurst(new THREE.Vector3(0, 0.1, 0.35), {
+          count: 115,
+          colors: [0x72c8ff, 0xffe58c, 0xffffff, 0xbfeaff, 0xffc64b],
+          speed: 4.5,
+          upBias: 2.0,
+          life: 1.45,
+          spread: 0.45,
+        });
+        onSfx?.('fanfare');
+        onPhaseChange?.('scratchBackRevealed');
+        scheduleTimer(() => onComplete?.(), 1050);
+      }
+    }
+
+    function triggerBox1Step() {
+      if (phase !== 'box1') return;
+      onUserInteract?.();
+      if (box1Step === 0) {
+        box1Step = 1;
+        ribbonsFlying = true;
+        ribbonT = 0;
+        spawnBurst(new THREE.Vector3(0, 1.15, 0), {
+          count: 52,
+          colors: [0xffe796, 0xffc64b, 0xffffff, 0xff8ea2],
+          speed: 3.1,
+          upBias: 1.7,
+        });
+        onSfx?.('ribbon');
+      } else if (box1Step === 1) {
+        box1Step = 2;
+        box1ShakeT = 0.80;
+        spawnBurst(new THREE.Vector3(0, 0.72, 0), {
+          count: 34,
+          colors: [0xffe796, 0xffcf5c, 0x87d8ff],
+          speed: 2.3,
+          upBias: 0.9,
+        });
+        onSfx?.('shake');
+      } else if (box1Step === 2) {
+        box1Step = 3;
+        phase = 'trans_b1_b2';
+        transT = 0;
+        lidT = 0;
+        detachedInPhase = false;
+        box1Fader = createGroupFader(box1.group, new Set([box2.group]));
+        // Freeze Box 2 transition out of Box 1 after brief pop (0.28s)
+        orbit.autoSpin = 0.0;
+
+        spawnBurst(new THREE.Vector3(0, 0.85, 0), {
+          count: 95,
+          colors: [0xffe58c, 0xffffff, 0x74d1ff, 0xffbe4a],
+          speed: 4.1,
+          upBias: 2.4,
+          life: 1.45,
+        });
+        onSfx?.('openBox');
+
+        const b2Goal = getBox2CameraGoal();
+        camGoalPos.copy(b2Goal.camPos);
+        camGoalLook.copy(b2Goal.lookPos);
+      }
+    }
+
+    function breakBox2Seal(sealObj) {
+      if (phase !== 'box2' || !sealObj || sealObj.broken) return;
+      onUserInteract?.();
+      sealObj.broken = true;
+      sealObj.breakT = 0;
+      if (sealObj.hit) sealObj.hit.visible = false;
+      box2Broken++;
+
+      // Short tactile shake impulse ONLY — NEVER modifies orbit.targetX / orbit.targetY!
+      box2ShakeT = 0.30;
+
+      const wp = new THREE.Vector3();
+      sealObj.medPivot.getWorldPosition(wp);
+      spawnBurst(wp, {
+        count: 48,
+        colors: [0x6fd8ff, 0xffe48e, 0xffffff],
+        speed: 3.1,
+        upBias: 1.0,
+        life: 1.0,
+      });
+
+      if (box2Broken < 3) {
+        onSfx?.('seal');
+      } else {
+        phase = 'trans_b2_env';
+        box2UnfoldT = 0;
+        transT = 0;
+        detachedInPhase = false;
+        box2Fader = createGroupFader(box2.group, new Set([env.group]));
+
+        spawnBurst(new THREE.Vector3(0, 0.35, 0), {
+          count: 105,
+          colors: [0xffe58c, 0x74d1ff, 0xffffff, 0xffc64b],
+          speed: 4.3,
+          upBias: 1.9,
+          life: 1.4,
+        });
+        onSfx?.('openBox');
+
+        const envGoal = getEnvelopeCameraGoal(false);
+        camGoalPos.copy(envGoal.camPos);
+        camGoalLook.copy(envGoal.lookPos);
+      }
+    }
+
+    function openEnvelope() {
+      if (phase !== 'envelope') return;
+      onUserInteract?.();
+      phase = 'envelopeOpen';
+      envOpenT = 0;
+      waxBreakT = 0;
+      env.intactWaxGroup.visible = false;
+      env.waxHalo.visible = false;
+      env.topEdgeCap.visible = false;
+      env.waxLeftHalf.visible = true;
+      env.waxRightHalf.visible = true;
+
+      // Gently turn toward front so user sees the wax seal crack & card peek cleanly
+      orbit.targetX = 0.02;
+      orbit.targetY = 0.0;
+      const goal = getEnvelopeCameraGoal(true);
+      camGoalPos.copy(goal.camPos);
+      camGoalLook.copy(goal.lookPos);
+
+      innerGlowLight.color.setHex(0xffe084);
+      innerGlowLight.position.set(0, -0.18, 0.52);
+      innerGlowLight.intensity = 0.95;
+
+      spawnBurst(new THREE.Vector3(0, -0.1, 0.30), {
+        count: 54,
+        colors: [0xe0324c, 0xffe48e, 0xffffff, 0xff8a7a],
+        speed: 3.1,
+        upBias: 1.35,
+      });
+      onSfx?.('wax');
+      onPhaseChange?.('envelopeOpen');
+    }
+
+    function extractCardFromEnvelope() {
+      if (phase !== 'envelopeOpen') return;
+      onUserInteract?.();
+      phase = 'trans_env_scratch';
+      envPullT = 0;
+      detachedInPhase = false;
+      envFader = createGroupFader(env.group, new Set([card.group]));
+
+      spawnBurst(new THREE.Vector3(0, 0.75, 0.4), {
+        count: 72,
+        colors: [0xffe796, 0xffffff, 0xffc64b, 0x86dbff],
+        speed: 3.4,
+        upBias: 1.8,
+        life: 1.15,
+      });
+      onSfx?.('cardSlide');
+
+      const goal = getScratchCardCameraGoal(false);
+      camGoalPos.copy(goal.camPos);
+      camGoalLook.copy(goal.lookPos);
+    }
+
+    function triggerFlipCard() {
+      if (disposed || phase !== 'scratchFrontRevealed' || scratchFlipped) return;
+      onUserInteract?.();
+      phase = 'scratchFlip';
+      flipT = 0;
+      isScratching = false;
+      isTiltDragging = false;
+      onSfx?.('flip');
+    }
+
+    function debugAdvance() {
+      if (disposed) return;
+      if (phase === 'box1') {
+        triggerBox1Step();
+      } else if (phase === 'box2') {
+        const next = box2.seals.find((s) => !s.broken);
+        if (next) breakBox2Seal(next);
+      } else if (phase === 'envelope') {
+        openEnvelope();
+      } else if (phase === 'envelopeOpen') {
+        extractCardFromEnvelope();
+      } else if (phase === 'scratchFront') {
+        advFrontCount++;
+        if (advFrontCount === 1) {
+          card.frontSurface.eraseStroke(160, 190, 860, 440, 165);
+          card.frontSurface.eraseStroke(220, 440, 780, 210, 145);
+          card.frontSurface.recomposite(1);
+          spawnBurst(new THREE.Vector3(0, 0, 0.25), {
+            count: 28,
+            colors: [0xffe796, 0xffd05c, 0xffffff],
+            speed: 2.3,
+            upBias: 0.9,
+            life: 0.7,
+          });
+          onSfx?.('scratch');
+          checkScratchRatio(true);
+        } else {
+          card.frontSurface.foilCtx.clearRect(0, 0, 1024, 640);
+          card.frontSurface.recomposite(0);
+          checkScratchRatio(true);
+        }
+      } else if (phase === 'scratchFrontRevealed') {
+        triggerFlipCard();
+      } else if (phase === 'scratchBack') {
+        advBackCount++;
+        if (advBackCount === 1) {
+          card.backSurface.eraseStroke(160, 210, 860, 420, 155);
+          card.backSurface.eraseStroke(200, 430, 800, 190, 140);
+          card.backSurface.recomposite(1);
+          spawnBurst(new THREE.Vector3(0, 0, 0.25), {
+            count: 30,
+            colors: [0x82d2ff, 0xffe89e, 0xffffff],
+            speed: 2.4,
+            upBias: 0.9,
+            life: 0.75,
+          });
+          onSfx?.('scratch');
+          checkScratchRatio(true);
+        } else {
+          card.backSurface.foilCtx.clearRect(0, 0, 1024, 640);
+          card.backSurface.recomposite(0);
+          checkScratchRatio(true);
+        }
+      }
+    }
+
+    function applyCameraForCurrentPhase() {
+      let goal;
+      if (phase === 'box1') goal = getBox1CameraGoal();
+      else if (phase === 'trans_b1_b2' || phase === 'box2') goal = getBox2CameraGoal();
+      else if (phase === 'trans_b2_env' || phase === 'envelope') goal = getEnvelopeCameraGoal(false);
+      else if (phase === 'envelopeOpen') goal = getEnvelopeCameraGoal(true);
+      else goal = getScratchCardCameraGoal(phase === 'scratchBackRevealed');
+      camGoalPos.copy(goal.camPos);
+      camGoalLook.copy(goal.lookPos);
+    }
+
+    function handlePointerDown(e, rc) {
+      if (phase === 'scratchFront' || phase === 'scratchFrontRevealed' || phase === 'scratchBack') {
+        scratchDownX = e.clientX;
+        scratchDownY = e.clientY;
         swipeFlipSent = false;
-        pointerDownAfterReveal = frontCleared && !flipped && (performance.now() - frontRevealedAt >= 650);
+        pointerDownAfterReveal = phase === 'scratchFrontRevealed' && (performance.now() - frontRevealedAt >= 650);
 
-        const side = getActiveSide();
-        const isCleared = side === 'front' ? frontCleared : backCleared;
-        const hits = rc.intersectObjects([getActiveMesh()], false);
+        const isCleared = scratchFlipped ? backCleared : frontCleared;
+        const hits = rc.intersectObjects([getActiveCardMesh()], false);
 
-        if (hits.length > 0 && !isCleared) {
+        if (hits.length > 0 && !isCleared && (phase === 'scratchFront' || phase === 'scratchBack')) {
           const hit = hits[0];
-          const px = hit.uv.x * TEX_W;
-          const py = (1 - hit.uv.y) * TEX_H;
+          const px = hit.uv.x * 1024;
+          const py = (1 - hit.uv.y) * 640;
           isScratching = true;
           isTiltDragging = false;
           lastPx = px;
           lastPy = py;
-
-          const surf = getActiveSurface();
+          const surf = getActiveCardSurface();
           surf.eraseCircle(px, py, 56);
           surf.recomposite(1);
-          emitFoilFlakes(hit.point, side, 8);
+          emitFoilFlakes(hit.point, scratchFlipped, 8);
           maybePlayScratchSfx();
-          checkSideProgress(true);
+          checkScratchRatio(true);
+          onUserInteract?.();
           renderer.domElement.style.cursor = 'crosshair';
         } else {
           isScratching = false;
           isTiltDragging = true;
-          lastTiltX = e.clientX;
-          lastTiltY = e.clientY;
+          lastTiltClientX = e.clientX;
+          lastTiltClientY = e.clientY;
           renderer.domElement.style.cursor = 'grabbing';
         }
         return true;
-      },
-      onPointerMove: (e, rc, _cam, isHeld) => {
-        if (flipping || celebrating) return true;
+      }
+      if (phase === 'scratchFlip' || phase === 'scratchBackRevealed') return true;
+      return false;
+    }
 
-        // Horizontal swipe on front card triggers 3D flip ONLY on a fresh drag
-        // started >= 650ms after Cara A reveal (prevents accidental skip!).
-        if (isHeld && pointerDownAfterReveal && frontCleared && !flipped && !swipeFlipSent) {
-          const dx = e.clientX - scratchStartX;
-          const dy = e.clientY - scratchStartY;
+    function handlePointerMove(e, rc, isHeld) {
+      if (phase === 'scratchFront' || phase === 'scratchFrontRevealed' || phase === 'scratchBack') {
+        if (isHeld && pointerDownAfterReveal && phase === 'scratchFrontRevealed' && !swipeFlipSent) {
+          const dx = e.clientX - scratchDownX;
+          const dy = e.clientY - scratchDownY;
           if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
             swipeFlipSent = true;
-            flipCard();
+            triggerFlipCard();
             return true;
           }
         }
 
-        if (isHeld && isScratching) {
-          const hits = rc.intersectObjects([getActiveMesh()], false);
+        if (isHeld && isScratching && (phase === 'scratchFront' || phase === 'scratchBack')) {
+          const hits = rc.intersectObjects([getActiveCardMesh()], false);
           if (hits.length > 0) {
             const hit = hits[0];
-            const px = hit.uv.x * TEX_W;
-            const py = (1 - hit.uv.y) * TEX_H;
-            const side = getActiveSide();
-            const surf = getActiveSurface();
-
+            const px = hit.uv.x * 1024;
+            const py = (1 - hit.uv.y) * 640;
+            const surf = getActiveCardSurface();
             const dist = Math.hypot(px - lastPx, py - lastPy);
             if (dist >= 1.5) {
               surf.eraseStroke(lastPx, lastPy, px, py, 108);
               surf.recomposite(1);
-              emitFoilFlakes(hit.point, side, dist > 22 ? 8 : 5);
+              emitFoilFlakes(hit.point, scratchFlipped, dist > 22 ? 8 : 5);
               maybePlayScratchSfx();
-              checkSideProgress(false);
+              checkScratchRatio(false);
               lastPx = px;
               lastPy = py;
             }
           }
-          // Gentle tactile tilt toward scratch finger
           const rect = renderer.domElement.getBoundingClientRect();
           const nx = ((e.clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
           const ny = ((e.clientY - rect.top) / Math.max(rect.height, 1)) * 2 - 1;
@@ -3335,58 +3192,443 @@ export function createGift3DEngine(containerEl) {
         }
 
         if (isHeld && isTiltDragging) {
-          const dx = e.clientX - lastTiltX;
-          const dy = e.clientY - lastTiltY;
-          lastTiltX = e.clientX;
-          lastTiltY = e.clientY;
+          const dx = e.clientX - lastTiltClientX;
+          const dy = e.clientY - lastTiltClientY;
+          lastTiltClientX = e.clientX;
+          lastTiltClientY = e.clientY;
           targetTiltY = clamp(targetTiltY + dx * 0.006, -0.45, 0.45);
           targetTiltX = clamp(targetTiltX + dy * 0.006, -0.35, 0.35);
           return true;
         }
 
-        // Subtle desktop hover parallax tilt + pointer cue
         if (!isHeld && e.pointerType === 'mouse') {
           const rect = renderer.domElement.getBoundingClientRect();
           const nx = ((e.clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
           const ny = ((e.clientY - rect.top) / Math.max(rect.height, 1)) * 2 - 1;
           targetTiltY = nx * 0.16;
           targetTiltX = ny * 0.12;
-          const hits = rc.intersectObjects([getActiveMesh()], false);
-          const side = getActiveSide();
-          const isCleared = side === 'front' ? frontCleared : backCleared;
+          const hits = rc.intersectObjects([getActiveCardMesh()], false);
+          const isCleared = scratchFlipped ? backCleared : frontCleared;
           renderer.domElement.style.cursor = (hits.length > 0 && !isCleared) ? 'crosshair' : 'grab';
         }
         return true;
-      },
-      onPointerUp: () => {
-        if (isScratching) {
-          checkSideProgress(true);
-        }
+      }
+
+      if (phase === 'scratchFlip' || phase === 'scratchBackRevealed') return true;
+      return false;
+    }
+
+    function handlePointerUp() {
+      if (phase === 'scratchFront' || phase === 'scratchFrontRevealed' || phase === 'scratchBack') {
+        if (isScratching) checkScratchRatio(true);
         isScratching = false;
         isTiltDragging = false;
         pointerDownAfterReveal = false;
         targetTiltX = 0.03;
         targetTiltY = -0.04;
         return true;
-      },
-      advance: autoAdvanceScratch,
-      update: (dt, t) => {
-        // Smooth fade-out of remaining foil after threshold reveal
+      }
+      return false;
+    }
+
+    function getInteractiveObjects() {
+      if (phase === 'box1') return box1.hitTargets;
+      if (phase === 'box2') return box2.hitTargets.filter((h) => h.visible);
+      if (phase === 'envelope') return [env.envHit, env.waxFace];
+      if (phase === 'envelopeOpen') return [env.envHit, card.frontMesh, card.cardBodyMesh];
+      return [];
+    }
+
+    function handleTap(hits) {
+      if (phase === 'box1') {
+        if (hits.length > 0 || box1Step < 3) triggerBox1Step();
+      } else if (phase === 'box2') {
+        if (hits.length > 0) {
+          // Pick closest unbroken seal hit
+          for (const h of hits) {
+            const idx = h.object.userData.sealIndex;
+            if (idx !== undefined && box2.seals[idx] && !box2.seals[idx].broken) {
+              breakBox2Seal(box2.seals[idx]);
+              return;
+            }
+          }
+        }
+      } else if (phase === 'envelope') {
+        openEnvelope();
+      } else if (phase === 'envelopeOpen') {
+        extractCardFromEnvelope();
+      }
+    }
+
+    function handleSwipeUp() {
+      if (phase === 'envelopeOpen') {
+        extractCardFromEnvelope();
+      }
+    }
+
+    function isOrbitDisabled() {
+      return (
+        phase === 'trans_b1_b2' ||
+        phase === 'trans_b2_env' ||
+        phase === 'trans_env_scratch' ||
+        phase === 'scratchFront' ||
+        phase === 'scratchFrontRevealed' ||
+        phase === 'scratchFlip' ||
+        phase === 'scratchBack' ||
+        phase === 'scratchBackRevealed'
+      );
+    }
+
+    function getOrbitSensitivity() {
+      if (phase === 'box2') return 0.0095;
+      if (phase === 'envelope' || phase === 'envelopeOpen') return 0.0072;
+      return 0.0085;
+    }
+
+    function update(dt, t) {
+      // Animate pulsing edge seals while Box 2 is inside Box 1 or active
+      if (phase === 'box1' || phase === 'trans_b1_b2' || phase === 'box2') {
+        for (let i = 0; i < box2.seals.length; i++) {
+          const s = box2.seals[i];
+          if (!s.broken) {
+            const p = (Math.sin(t * 4.2 + i * 1.4) + 1) * 0.5;
+            s.pulseRing.scale.setScalar(1 + p * 0.18);
+            s.pulseMat.opacity = 0.65 - p * 0.52;
+          }
+        }
+      }
+
+      // Split & fly Box 2 edge seal halves apart!
+      if (phase === 'box2' || phase === 'trans_b2_env') {
+        for (const s of box2.seals) {
+          if (!s.broken || !s.anchor.visible) continue;
+          s.breakT += dt;
+          const p = clamp(s.breakT / 0.62, 0, 1);
+          const e = easeOutCubic(p);
+
+          // Top strap flies up & back
+          s.topHalf.position.set(0, e * 0.95, -e * 0.85);
+          s.topHalf.rotation.x = -e * 3.1;
+          s.topHalf.rotation.z = e * 1.4;
+
+          // Side strap flies outward & down
+          s.sideHalf.position.set(0, -e * 0.72, e * 1.15);
+          s.sideHalf.rotation.x = e * 3.4;
+          s.sideHalf.rotation.z = -e * 1.2;
+
+          // Medallion pops diagonally outward & spins off
+          s.medPivot.position.set(0, 0.03 + e * 1.15, 0.03 + e * 1.25);
+          s.medPivot.rotation.z = e * 5.2;
+          s.medPivot.scale.setScalar(Math.max(0.01, 1 - p * 0.92));
+
+          s.topHalf.scale.setScalar(Math.max(0.01, 1 - p * 0.85));
+          s.sideHalf.scale.setScalar(Math.max(0.01, 1 - p * 0.85));
+          s.pulseRing.visible = false;
+
+          if (p >= 1) s.anchor.visible = false;
+        }
+      }
+
+      // ---- PHASE: box1 ----
+      if (phase === 'box1') {
+        box1.group.rotation.x = orbit.rotX;
+        box1.group.rotation.y = orbit.rotY;
+
+        const bobY = Math.sin(t * 1.9) * 0.07;
+        let shakeX = 0;
+        let shakeZ = 0;
+
+        if (box1ShakeT > 0) {
+          box1ShakeT = Math.max(0, box1ShakeT - dt);
+          const mag = box1ShakeT / 0.80;
+          shakeX = Math.sin(t * 46) * 0.09 * mag;
+          shakeZ = Math.cos(t * 52) * 0.07 * mag;
+          box1.lidGroup.position.y = box1.boxH / 2 - 0.08 + Math.abs(Math.sin(t * 26)) * 0.12 * mag;
+          box1.seamMat.opacity = 0.55 + Math.sin(t * 16) * 0.25;
+          innerGlowLight.intensity = 2.8 + Math.sin(t * 14) * 1.0;
+        } else if (box1Step === 2) {
+          box1.lidGroup.position.y = box1.boxH / 2 - 0.03 + Math.sin(t * 5.2) * 0.03;
+          box1.seamMat.opacity = 0.55 + Math.sin(t * 5.2) * 0.28;
+          innerGlowLight.intensity = 2.6 + Math.sin(t * 5.2) * 0.9;
+        }
+
+        if (!ribbonsFlying) {
+          box1.tagPivot.rotation.z = Math.sin(t * 2.1) * 0.05;
+        } else {
+          ribbonT += dt;
+          const p = clamp(ribbonT / 0.95, 0, 1);
+          const e = easeOutCubic(p);
+          box1.ribbonGroup.position.y = e * 4.4;
+          box1.ribbonGroup.rotation.y = e * 3.8;
+          box1.ribbonGroup.rotation.z = e * 0.55;
+          box1.ribbonGroup.scale.setScalar(Math.max(0.01, 1 - p * 0.82));
+          if (p >= 1) box1.ribbonGroup.visible = false;
+        }
+
+        box2.group.rotation.y = t * 0.52;
+        box1.group.position.set(shakeX, bobY, shakeZ);
+      }
+
+      // ---- TRANSITION: box1 -> box2 (continuous physical rise & scale!) ----
+      else if (phase === 'trans_b1_b2') {
+        lidT += dt;
+        transT += dt;
+
+        // Lid pops off and tumbles away immediately
+        const lp = clamp(lidT / 0.78, 0, 1);
+        const le = easeOutCubic(lp);
+        box1.lidGroup.position.y = box1.boxH / 2 - 0.03 + le * 4.1;
+        box1.lidGroup.position.z = -le * 1.4;
+        box1.lidGroup.rotation.x = -le * 1.15;
+        box1.lidGroup.rotation.z = le * 0.45;
+        box1.seamMat.opacity = Math.max(0, 1 - lp * 2.4);
+        if (lp >= 0.98) box1.lidGroup.visible = false;
+
+        // Reparent REAL box2.group into rootGroup preserving exact world transform!
+        if (!detachedInPhase && transT >= 0.14) {
+          detachedInPhase = true;
+          rootGroup.attach(box2.group);
+          tStartPos.copy(box2.group.position);
+          tStartQuat.copy(box2.group.quaternion);
+          tStartScale.copy(box2.group.scale);
+          tTargetQuat.setFromEuler(new THREE.Euler(0.32, -0.44, 0, 'YXZ'));
+          tEndScale.setScalar(1.0);
+        }
+
+        if (detachedInPhase) {
+          const p = clamp((transT - 0.14) / 1.12, 0, 1);
+          const e = easeInOutCubic(p);
+
+          box2.group.position.lerpVectors(tStartPos, new THREE.Vector3(0, 0, 0), e);
+          box2.group.position.y += Math.sin(p * Math.PI) * 0.55;
+          box2.group.scale.lerpVectors(tStartScale, tEndScale, easeOutBack(clamp(p * 1.04, 0, 1)));
+          box2.group.quaternion.slerpQuaternions(tStartQuat, tTargetQuat, e);
+
+          // Box 1 body gently descends & fades out
+          box1.group.position.y -= dt * 2.75 * e;
+          box1Fader?.setOpacity(1 - easeOutCubic(clamp(p * 1.25, 0, 1)));
+
+          innerGlowLight.color.setHex(0x88d8ff);
+          innerGlowLight.intensity = lerp(3.4, 1.3, e);
+          shadowMesh.position.y = lerp(-1.20, -1.35, e);
+          shadowMesh.scale.setScalar(lerp(0.95, 0.84, e));
+
+          if (p >= 1) {
+            box1.group.visible = false;
+            const settled = new THREE.Euler().setFromQuaternion(box2.group.quaternion, 'YXZ');
+            orbit.rotX = orbit.targetX = settled.x;
+            orbit.rotY = orbit.targetY = settled.y;
+            orbit.velX = orbit.velY = 0;
+            orbit.minX = -0.82;
+            orbit.maxX = 0.96;
+            orbit.autoSpin = 0.0; // NEVER auto-spin on Box 2!
+            phase = 'box2';
+            onPhaseChange?.('box2');
+          }
+        } else {
+          // Initial pop lift inside Box 1 before detaching
+          box2.group.position.y = lerp(-0.22, 0.36, easeOutCubic(transT / 0.14));
+          innerGlowLight.color.setHex(0x88d8ff);
+          innerGlowLight.intensity = 4.2;
+        }
+      }
+
+      // ---- PHASE: box2 (360° free orbit, NO auto-rotation on seal break!) ----
+      else if (phase === 'box2') {
+        let shakeX = 0;
+        let shakeY = 0;
+        let shakeZ = 0;
+        if (box2ShakeT > 0) {
+          box2ShakeT = Math.max(0, box2ShakeT - dt);
+          const mag = box2ShakeT / 0.30;
+          shakeX = Math.sin(t * 58) * 0.055 * mag;
+          shakeY = Math.cos(t * 64) * 0.04 * mag;
+          shakeZ = Math.sin(t * 50) * 0.03 * mag;
+        }
+
+        box2.group.rotation.order = 'YXZ';
+        box2.group.rotation.x = orbit.rotX;
+        box2.group.rotation.y = orbit.rotY;
+        box2.group.position.set(shakeX, Math.sin(t * 2.0) * 0.065 + shakeY, shakeZ);
+
+        // Inner envelope gently hovers inside Box 2
+        env.group.rotation.y = t * 0.55;
+        innerGlowLight.color.setHex(0x69cbff);
+        innerGlowLight.intensity = 1.05 + Math.sin(t * 3.0) * 0.32;
+      }
+
+      // ---- TRANSITION: box2 -> envelope (unfold + continuous rise!) ----
+      else if (phase === 'trans_b2_env') {
+        box2UnfoldT += dt;
+        transT += dt;
+
+        // Bloom all 4 walls + top lid cleanly outward
+        const up = clamp(box2UnfoldT / 0.72, 0, 1);
+        const ue = easeOutBack(up);
+        const openAngle = ue * (Math.PI * 0.58);
+        box2.facePivots.front.rotation.x = openAngle;
+        box2.facePivots.back.rotation.x = -openAngle;
+        box2.facePivots.right.rotation.z = -openAngle;
+        box2.facePivots.left.rotation.z = openAngle;
+        box2.facePivots.top.rotation.x = -ue * (Math.PI * 0.85);
+
+        if (!detachedInPhase && transT >= 0.22) {
+          detachedInPhase = true;
+          rootGroup.attach(env.group);
+          tStartPos.copy(env.group.position);
+          tStartQuat.copy(env.group.quaternion);
+          tStartScale.copy(env.group.scale);
+          tTargetQuat.setFromEuler(new THREE.Euler(0.04, -0.10, 0, 'YXZ'));
+          tEndScale.setScalar(1.0);
+        }
+
+        if (detachedInPhase) {
+          const p = clamp((transT - 0.22) / 1.08, 0, 1);
+          const e = easeInOutCubic(p);
+
+          env.group.position.lerpVectors(tStartPos, new THREE.Vector3(0, 0, 0), e);
+          env.group.position.y += Math.sin(p * Math.PI) * 0.42;
+          env.group.scale.lerpVectors(tStartScale, tEndScale, easeOutBack(clamp(p * 1.03, 0, 1)));
+          env.group.quaternion.slerpQuaternions(tStartQuat, tTargetQuat, e);
+
+          // Box 2 descends gently & dissolves away
+          box2.group.position.y -= dt * 2.55 * e;
+          box2Fader?.setOpacity(1 - easeOutCubic(clamp(p * 1.3, 0, 1)));
+
+          innerGlowLight.color.setHex(0xffd676);
+          innerGlowLight.intensity = lerp(4.8, 1.8, e);
+          shadowMesh.position.y = lerp(-1.35, -1.62, e);
+          shadowMesh.scale.set(lerp(0.84, 1.18, e), lerp(0.84, 0.66, e), 1);
+
+          if (p >= 1) {
+            box2.group.visible = false;
+            const settled = new THREE.Euler().setFromQuaternion(env.group.quaternion, 'YXZ');
+            orbit.rotX = orbit.targetX = settled.x;
+            orbit.rotY = orbit.targetY = settled.y;
+            orbit.velX = orbit.velY = 0;
+            orbit.minX = -0.45;
+            orbit.maxX = 0.52;
+            orbit.autoSpin = 0.0;
+            phase = 'envelope';
+            onPhaseChange?.('envelope');
+          }
+        } else {
+          env.group.position.y = lerp(0, 0.52, easeOutCubic(transT / 0.22));
+          innerGlowLight.color.setHex(0xffd676);
+          innerGlowLight.intensity = 4.8;
+        }
+      }
+
+      // ---- PHASE: envelope (360° rotatable, hermetically closed sides & bottom!) ----
+      else if (phase === 'envelope') {
+        env.group.rotation.order = 'YXZ';
+        env.group.rotation.x = orbit.rotX;
+        env.group.rotation.y = orbit.rotY;
+        env.group.position.set(0, Math.sin(t * 1.65) * 0.042, 0);
+
+        const p = (Math.sin(t * 3.8) + 1) * 0.5;
+        env.waxHalo.scale.setScalar(1 + p * 0.28);
+        env.haloMat.opacity = 0.78 - p * 0.55;
+      }
+
+      // ---- PHASE: envelopeOpen (flap open behind, real scratch card peeking!) ----
+      else if (phase === 'envelopeOpen') {
+        env.group.rotation.order = 'YXZ';
+        env.group.rotation.x = orbit.rotX;
+        env.group.rotation.y = orbit.rotY;
+        env.group.position.set(0, Math.sin(t * 1.65) * 0.042, 0);
+
+        // Hide top crease lip once flap starts lifting so inner cavity opens cleanly
+        waxBreakT += dt;
+        const sp = clamp(waxBreakT / 0.72, 0, 1);
+        const se = easeOutCubic(sp);
+        env.waxLeftHalf.position.set(-0.08 - se * 1.6, -se * 1.35 + Math.sin(sp * Math.PI) * 0.62, se * 1.85);
+        env.waxLeftHalf.rotation.set(se * 3.2, -se * 2.5, se * 3.8);
+        env.waxRightHalf.position.set(0.08 + se * 1.65, -se * 1.30 + Math.sin(sp * Math.PI) * 0.68, se * 1.95);
+        env.waxRightHalf.rotation.set(-se * 2.8, se * 2.9, -se * 3.5);
+        if (sp >= 1) {
+          env.waxLeftHalf.visible = false;
+          env.waxRightHalf.visible = false;
+        }
+
+        envOpenT += dt;
+        const fp = clamp(envOpenT / 0.62, 0, 1);
+        const fe = easeOutBack(fp);
+        const hingeShift = easeInOutCubic(clamp(envOpenT / 0.30, 0, 1));
+        env.flapPivot.position.z = lerp(env.dims.HALF_D + 0.002, -env.dims.HALF_D + 0.014, hingeShift);
+        env.flapPivot.rotation.x = Math.min(Math.PI * 0.98, fe * (Math.PI * 0.92));
+
+        // Card slides partway up cleanly through the open top slot (zero clipping!)
+        const cp = easeOutBack(clamp((envOpenT - 0.28) / 0.56, 0, 1));
+        card.group.position.y = lerp(-0.06, 0.70, cp) + Math.sin(t * 3.0) * 0.022;
+        card.group.position.z = 0.0;
+        innerGlowLight.intensity = 0.85 + Math.sin(t * 3.0) * 0.22;
+      }
+
+      // ---- TRANSITION: envelope -> scratchFront (real card slides out & centers!) ----
+      else if (phase === 'trans_env_scratch') {
+        envPullT += dt;
+        const p = clamp(envPullT / 1.15, 0, 1);
+
+        if (!detachedInPhase) {
+          // Stage 1 (0 -> 0.42): slide straight UP inside local envelope slot until completely clear!
+          const upP = easeOutCubic(clamp(p / 0.42, 0, 1));
+          const clearY = env.dims.HH + (SCRATCH_CARD_H * ENV_INNER_CARD_SCALE) * 0.5 + 0.14; // ~1.96
+          card.group.position.y = lerp(0.70, clearY, upP);
+          card.group.position.z = 0;
+
+          if (p >= 0.42) {
+            detachedInPhase = true;
+            rootGroup.attach(card.group);
+            tStartPos.copy(card.group.position);
+            tStartQuat.copy(card.group.quaternion);
+            tStartScale.copy(card.group.scale);
+            tTargetQuat.setFromEuler(new THREE.Euler(0.03, -0.04, 0, 'YXZ'));
+            tEndScale.setScalar(1.0);
+          }
+        } else {
+          // Stage 2 (0.42 -> 1.0): card glides smoothly forward & scales to 1.0; envelope fades below!
+          const sp = clamp((p - 0.42) / 0.58, 0, 1);
+          const se = easeInOutCubic(sp);
+
+          card.group.position.lerpVectors(tStartPos, new THREE.Vector3(0, 0, 0), se);
+          card.group.scale.lerpVectors(tStartScale, tEndScale, easeOutCubic(sp));
+          card.group.quaternion.slerpQuaternions(tStartQuat, tTargetQuat, se);
+
+          env.group.position.y -= dt * 3.1 * se;
+          env.group.rotation.x += dt * 0.45 * se;
+          envFader?.setOpacity(1 - easeOutCubic(clamp(sp * 1.35, 0, 1)));
+
+          shadowMesh.position.y = -1.62;
+          shadowMesh.scale.set(lerp(1.18, 1.05, se), lerp(0.66, 0.56, se), 1);
+          innerGlowLight.intensity = lerp(2.5, 1.5, se);
+
+          if (p >= 1) {
+            env.group.visible = false;
+            tiltX = targetTiltX = 0.03;
+            tiltY = targetTiltY = -0.04;
+            phase = 'scratchFront';
+            onPhaseChange?.('scratchFront');
+          }
+        }
+      }
+
+      // ---- PHASE: scratchFront / scratchFrontRevealed / scratchFlip / scratchBack / scratchBackRevealed ----
+      else {
         if (frontCleared && frontFadeT < 1) {
           frontFadeT = Math.min(1, frontFadeT + dt / 0.42);
-          frontSurface.recomposite(1 - easeOutCubic(frontFadeT));
+          card.frontSurface.recomposite(1 - easeOutCubic(frontFadeT));
         }
         if (backCleared && backFadeT < 1) {
           backFadeT = Math.min(1, backFadeT + dt / 0.35);
-          backSurface.recomposite(1 - easeOutCubic(backFadeT));
+          card.backSurface.recomposite(1 - easeOutCubic(backFadeT));
         }
 
-        // Buttery 0.9s spring 3D flip showing the thick metallic gold edges!
-        let baseRotY = flipped ? Math.PI : 0;
+        let baseRotY = scratchFlipped ? Math.PI : 0;
         let liftZ = 0;
         let flipTiltX = 0;
 
-        if (flipping) {
+        if (phase === 'scratchFlip') {
           flipT += dt;
           const p = clamp(flipT / 0.90, 0, 1);
           const eased = easeOutBack(p);
@@ -3395,60 +3637,258 @@ export function createGift3DEngine(containerEl) {
           flipTiltX = Math.sin(p * Math.PI) * -0.14;
 
           if (p >= 1) {
-            flipping = false;
-            flipped = true;
+            scratchFlipped = true;
             baseRotY = Math.PI;
             liftZ = 0;
             flipTiltX = 0;
             targetTiltX = 0.03;
             targetTiltY = -0.04;
-            onFlipped?.();
+            phase = 'scratchBack';
+            onPhaseChange?.('scratchBack');
           }
         }
 
-        // Triumphant floating settle on Cara B reveal
-        if (celebrating) {
+        if (phase === 'scratchBackRevealed') {
           celebrateT += dt;
           const cp = clamp(celebrateT / 0.95, 0, 1);
           targetTiltY = Math.sin(t * 2.2) * 0.14;
           targetTiltX = -0.06 + Math.cos(t * 1.9) * 0.06;
           liftZ = easeOutBack(cp) * 0.32;
+        } else {
+          innerGlowLight.position.set(Math.sin(t * 1.2) * 1.6, 0.35, 2.4);
+          innerGlowLight.intensity = 1.45 + Math.sin(t * 2.4) * 0.25;
         }
 
         const damp = 1 - Math.exp(-8.5 * dt);
         tiltX = lerp(tiltX, targetTiltX, damp);
         tiltY = lerp(tiltY, targetTiltY, damp);
 
-        cardPivot.rotation.y = baseRotY + tiltY;
-        cardPivot.rotation.x = tiltX + flipTiltX;
-        cardPivot.position.y = Math.sin(t * 1.75) * 0.048;
-        cardPivot.position.z = liftZ;
+        card.group.rotation.order = 'YXZ';
+        card.group.rotation.y = baseRotY + tiltY;
+        card.group.rotation.x = tiltX + flipTiltX;
+        card.group.rotation.z = 0;
+        card.group.position.set(0, Math.sin(t * 1.75) * 0.048, liftZ);
+      }
+    }
 
-        // Subtle animated specular pulse on metallic key light angle
-        if (!celebrating) {
-          innerGlowLight.position.set(Math.sin(t * 1.2) * 1.6, 0.35, 2.4);
-          innerGlowLight.intensity = 1.45 + Math.sin(t * 2.4) * 0.25;
-        }
-      },
+    seqState = {
+      triggerFlipCard,
+      debugAdvance,
+      applyCameraForCurrentPhase,
+      handlePointerDown,
+      handlePointerMove,
+      handlePointerUp,
+      getInteractiveObjects,
+      handleTap,
+      handleSwipeUp,
+      isOrbitDisabled,
+      getOrbitSensitivity,
+      update,
     };
+
+    onPhaseChange?.('box1');
+  }
+
+  // =========================================================================
+  // Pointer & Render Loop Wiring
+  // =========================================================================
+
+  function toNdc(clientX, clientY) {
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointerNdc.x = ((clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
+    pointerNdc.y = -((clientY - rect.top) / Math.max(rect.height, 1)) * 2 + 1;
+  }
+
+  function onPointerDown(e) {
+    if (!active || !seqState || activePointerId !== null) return;
+    activePointerId = e.pointerId;
+    dragging = true;
+    swipeTriggered = false;
+    downX = lastX = e.clientX;
+    downY = lastY = e.clientY;
+    movedDist = 0;
+    orbit.velX = 0;
+    orbit.velY = 0;
+    try {
+      renderer.domElement.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore on older browsers
+    }
+
+    toNdc(e.clientX, e.clientY);
+    raycaster.setFromCamera(pointerNdc, camera);
+    if (seqState.handlePointerDown(e, raycaster)) return;
+
+    renderer.domElement.style.cursor = 'grabbing';
+  }
+
+  function onPointerMove(e) {
+    if (!active || !seqState) return;
+
+    toNdc(e.clientX, e.clientY);
+    raycaster.setFromCamera(pointerNdc, camera);
+    if (seqState.handlePointerMove(e, raycaster, dragging && e.pointerId === activePointerId)) return;
+
+    if (!dragging) {
+      if (e.pointerType === 'mouse') {
+        const hits = raycaster.intersectObjects(seqState.getInteractiveObjects(), false);
+        renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
+      }
+      return;
+    }
+
+    if (e.pointerId !== activePointerId) return;
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    movedDist += Math.hypot(dx, dy);
+
+    const totalDx = e.clientX - downX;
+    const totalDy = e.clientY - downY;
+
+    if (!swipeTriggered && totalDy < -SWIPE_UP_THRESHOLD_PX && Math.abs(totalDy) > Math.abs(totalDx) * 1.1) {
+      swipeTriggered = true;
+      seqState.handleSwipeUp();
+      return;
+    }
+
+    if (seqState.isOrbitDisabled()) return;
+
+    const sensitivity = seqState.getOrbitSensitivity();
+    orbit.targetY += dx * sensitivity;
+    orbit.targetX = clamp(orbit.targetX + dy * sensitivity, orbit.minX, orbit.maxX);
+    orbit.velY = dx * sensitivity * 0.55;
+    orbit.velX = dy * sensitivity * 0.42;
+  }
+
+  function onPointerUp(e) {
+    if (e.pointerId !== activePointerId) return;
+    dragging = false;
+    activePointerId = null;
+    renderer.domElement.style.cursor = 'grab';
+    try {
+      renderer.domElement.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+
+    if (!active || !seqState) return;
+    if (seqState.handlePointerUp()) return;
+    if (swipeTriggered) return;
+
+    if (movedDist < DRAG_THRESHOLD_PX) {
+      toNdc(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(seqState.getInteractiveObjects(), false);
+      seqState.handleTap(hits);
+    }
+  }
+
+  function onContextLost(e) {
+    e.preventDefault();
+    if (rafId != null) {
+      window.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function onContextRestored() {
+    if (active && rafId == null) {
+      lastTime = performance.now();
+      rafId = window.requestAnimationFrame(tick);
+    }
+  }
+
+  renderer.domElement.addEventListener('pointerdown', onPointerDown);
+  renderer.domElement.addEventListener('pointermove', onPointerMove);
+  renderer.domElement.addEventListener('pointerup', onPointerUp);
+  renderer.domElement.addEventListener('pointercancel', onPointerUp);
+  renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+  renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+
+  function tick(now) {
+    if (!active || disposed) {
+      rafId = null;
+      return;
+    }
+    rafId = window.requestAnimationFrame(tick);
+
+    const dt = Math.min(Math.max((now - lastTime) / 1000, 0.001), 0.05);
+    lastTime = now;
+    elapsedTime += dt;
+
+    // Ambient floating golden motes
+    const posAttr = dustGeo.attributes.position;
+    for (let i = 0; i < DUST_COUNT; i++) {
+      const ph = dustPhases[i];
+      posAttr.array[i * 3] = dustBase[i * 3] + Math.sin(elapsedTime * 0.35 + ph) * 0.22;
+      posAttr.array[i * 3 + 1] = dustBase[i * 3 + 1] + Math.sin(elapsedTime * 0.5 + ph * 1.7) * 0.35;
+      posAttr.array[i * 3 + 2] = dustBase[i * 3 + 2] + Math.cos(elapsedTime * 0.28 + ph) * 0.18;
+    }
+    posAttr.needsUpdate = true;
+
+    if (seqState && !seqState.isOrbitDisabled()) {
+      if (!dragging) {
+        orbit.targetY += orbit.velY;
+        orbit.targetX = clamp(orbit.targetX + orbit.velX, orbit.minX, orbit.maxX);
+        orbit.velY *= Math.exp(-5.5 * dt);
+        orbit.velX *= Math.exp(-5.5 * dt);
+        if (orbit.autoSpin !== 0) {
+          orbit.targetY += orbit.autoSpin * dt;
+        }
+      }
+      orbit.rotX = lerp(orbit.rotX, orbit.targetX, 1 - Math.exp(-10 * dt));
+      orbit.rotY = dampAngle(orbit.rotY, orbit.targetY, 10, dt);
+    }
+
+    camera.position.lerp(camGoalPos, 1 - Math.exp(-5.5 * dt));
+    camTarget.lerp(camGoalLook, 1 - Math.exp(-5.5 * dt));
+    camera.lookAt(camTarget);
+
+    seqState?.update(dt, elapsedTime);
+    updateBurst(dt);
+    renderer.render(scene, camera);
+  }
+
+  function resize() {
+    if (disposed) return;
+    const { w, h, aspect } = getViewportSize();
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+    seqState?.applyCameraForCurrentPhase();
+  }
+
+  function setActive(visible) {
+    active = Boolean(visible) && !disposed;
+    if (active) {
+      resize();
+      lastTime = performance.now();
+      if (rafId == null) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    } else if (rafId != null) {
+      window.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
   }
 
   function flipCard() {
-    if (disposed || !activeFlipFn) return;
-    activeFlipFn();
+    if (disposed || !seqState) return;
+    seqState.triggerFlipCard();
   }
 
-  function advanceAction() {
-    if (!currentController || disposed) return;
-    currentController.advance?.();
+  function debugAdvance() {
+    if (disposed || !seqState) return;
+    seqState.debugAdvance();
   }
 
   function dispose() {
     if (disposed) return;
     disposed = true;
-    activeFlipFn = null;
     setActive(false);
-    clearActiveScene();
+    clearSequence();
 
     renderer.domElement.removeEventListener('pointerdown', onPointerDown);
     renderer.domElement.removeEventListener('pointermove', onPointerMove);
@@ -3477,14 +3917,11 @@ export function createGift3DEngine(containerEl) {
   resize();
 
   return {
-    showBox1,
-    showBox2,
-    showEnvelope,
-    showScratchCard,
+    startSequence,
     flipCard,
-    advanceAction,
     setActive,
     resize,
     dispose,
+    debugAdvance,
   };
 }

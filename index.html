@@ -4,25 +4,25 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#060A18" />
-  <meta name="description" content="Tienes un paquete especial esperando…" />
+  <meta name="description" content="Tienes un paquete especial esperando." />
 
   <!-- Open Graph / Twitter (sin spoilers) -->
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_ES" />
-  <meta property="og:title" content="Un regalo de SS. MM. los Reyes Magos 👑" />
-  <meta property="og:description" content="Tienes un paquete especial esperando…" />
+  <meta property="og:title" content="Un regalo de SS. MM. los Reyes Magos" />
+  <meta property="og:description" content="Tienes un paquete especial esperando." />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Un regalo de SS. MM. los Reyes Magos 👑" />
-  <meta name="twitter:description" content="Tienes un paquete especial esperando…" />
+  <meta name="twitter:title" content="Un regalo de SS. MM. los Reyes Magos" />
+  <meta name="twitter:description" content="Tienes un paquete especial esperando." />
 
-  <title>Un regalo de SS. MM. los Reyes Magos 👑</title>
+  <title>Un regalo de SS. MM. los Reyes Magos</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060A18'/%3E%3Cpath d='M12 44l4-22 10 10 6-14 6 14 10-10 4 22H12zm2 4h36v4H14v-4z' fill='%23F5C85B'/%3E%3C/svg%3E" />
 
   <!-- Google Fonts con fallbacks del sistema -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet"
   />
 
@@ -39,13 +39,24 @@
     type="button"
     aria-label="Silenciar o activar sonido"
     aria-pressed="true"
-  >🔊</button>
+  >
+    <svg class="ui-icon icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M19 5a9.5 9.5 0 0 1 0 14" />
+    </svg>
+    <svg class="ui-icon icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <line x1="22" y1="9" x2="16" y2="15" />
+      <line x1="16" y1="9" x2="22" y2="15" />
+    </svg>
+  </button>
 
   <main class="stage">
-    <!-- Capa 3D compartida (Capítulos 2, 3, 4 y 5) -->
+    <!-- Capa 3D compartida (Seccion 3) -->
     <div id="viewport-3d" class="viewport-3d" aria-hidden="true"></div>
 
-    <!-- Cap. 0: Portada Real + Desbloqueo de audio -->
+    <!-- Seccion 1: Portada Real + Desbloqueo de audio -->
     <section
       id="ch-intro"
       class="chapter is-active"
@@ -53,6 +64,11 @@
       aria-labelledby="intro-title"
     >
       <div class="intro-card">
+        <span class="corner-ornament corner-tl" aria-hidden="true"></span>
+        <span class="corner-ornament corner-tr" aria-hidden="true"></span>
+        <span class="corner-ornament corner-bl" aria-hidden="true"></span>
+        <span class="corner-ornament corner-br" aria-hidden="true"></span>
+
         <div class="intro-crest" aria-hidden="true">
           <svg viewBox="0 0 96 96" width="88" height="88" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
@@ -87,17 +103,28 @@
 
         <p id="intro-kicker" class="intro-kicker">ENVÍO REAL DE ORIENTE</p>
         <h1 id="intro-title" class="intro-title">Regalo para Gabriel</h1>
-        <div class="intro-divider" aria-hidden="true"><span>✦</span></div>
+        <div class="intro-divider" aria-hidden="true">
+          <svg class="ui-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3L14.2 9.8L21 12L14.2 14.2L12 21L9.8 14.2L3 12L9.8 9.8L12 3Z" />
+          </svg>
+        </div>
         <p id="intro-subtitle" class="intro-subtitle">SS. MM. los Reyes Magos de Oriente</p>
         <p id="intro-king-note" class="intro-king-note">Firmado personalmente por Gaspar</p>
       </div>
 
-      <p class="sound-callout">🎧 Activa el sonido para vivirlo al 100 %</p>
+      <p class="sound-callout">
+        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+          <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3v5Z" />
+          <path d="M3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3v5Z" />
+        </svg>
+        <span>Activa el sonido para la experiencia completa</span>
+      </p>
 
-      <button id="btn-start" class="btn-primary btn-glow" type="button">✨ Abrir invitación</button>
+      <button id="btn-start" class="btn-primary btn-glow" type="button">Abrir invitación</button>
     </section>
 
-    <!-- Cap. 1: Evaluación de comportamiento (92%) -->
+    <!-- Seccion 2: Evaluacion de comportamiento (92%) -->
     <section
       id="ch-behavior"
       class="chapter"
@@ -107,7 +134,7 @@
       <header class="chapter-header">
         <p id="behavior-kicker" class="scene-kicker">ARCHIVO REAL DE ORIENTE</p>
         <h2 id="behavior-title" class="scene-title">¿Cómo te has portado este año?</h2>
-        <p id="behavior-subtitle" class="scene-subtitle">Consultando el libro de Gaspar...</p>
+        <p id="behavior-subtitle" class="scene-subtitle">Consultando el libro real de Gaspar...</p>
       </header>
 
       <div class="behavior-meter">
@@ -134,94 +161,35 @@
 
       <p id="behavior-verdict" class="behavior-verdict is-hidden" aria-live="polite"></p>
 
-      <button id="btn-behavior-next" class="btn-primary is-hidden" type="button">🎁 Ir a mi regalo</button>
+      <button id="btn-behavior-next" class="btn-primary is-hidden" type="button">Abrir mi regalo</button>
     </section>
 
-    <!-- Cap. 2: HUD del juego 3D — Caja Real -->
+    <!-- Seccion 3: Experiencia 3D inmersiva minimal -->
     <section
-      id="ch-box1"
+      id="ch-3d"
       class="chapter chapter-3d"
       aria-hidden="true"
-      aria-labelledby="box1-title"
+      aria-labelledby="scene3d-title"
     >
-      <div class="game-top">
-        <p id="box1-badge" class="twist-badge">NIVEL 1 · LA CAJA REAL</p>
-        <h2 id="box1-title" class="scene-title">Tu regalo de Reyes</h2>
-        <p id="box1-subtitle" class="scene-subtitle">Arrastra para girarla en 3D · Toca para abrir</p>
+      <div class="immersive-top">
+        <h2 id="scene3d-title" class="immersive-title"></h2>
+        <p id="scene3d-sub" class="immersive-sub" aria-live="polite"></p>
       </div>
 
-      <div class="game-bottom">
-        <div id="box1-dots" class="tap-dots" role="status" aria-label="Progreso de apertura de la caja">
-          <span class="tap-dot" aria-hidden="true"></span>
-          <span class="tap-dot" aria-hidden="true"></span>
-          <span class="tap-dot" aria-hidden="true"></span>
-        </div>
-        <p id="box1-hint" class="scene-hint" aria-live="polite">Toca el lazo dorado para desatarlo</p>
-        <button id="btn-box1-action" class="btn-glass" type="button">🎀 Desatar / Abrir</button>
+      <div class="immersive-bottom">
+        <button id="btn-flip" class="btn-primary is-hidden" type="button">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 0 1 15.3-6.4L21 8" />
+            <polyline points="21 3 21 8 16 8" />
+            <path d="M21 12a9 9 0 0 1-15.3 6.4L3 16" />
+            <polyline points="3 21 3 16 8 16" />
+          </svg>
+          <span>Dar la vuelta</span>
+        </button>
       </div>
     </section>
 
-    <!-- Cap. 3: HUD del juego 3D — Plot Twist #1 (Caja Espejada con 3 precintos) -->
-    <section
-      id="ch-box2"
-      class="chapter chapter-3d"
-      aria-hidden="true"
-      aria-labelledby="box2-title"
-    >
-      <div class="game-top">
-        <p id="box2-badge" class="twist-badge">PLOT TWIST #1</p>
-        <h2 id="box2-title" class="scene-title">¡Había otra caja dentro!</h2>
-        <p id="box2-msg" class="scene-subtitle">Gaspar dice que lo bueno se hace esperar 😏</p>
-      </div>
-
-      <div class="game-bottom">
-        <p class="seal-counter">Precintos rotos: <strong id="box2-count">0 / 3</strong></p>
-        <p id="box2-hint" class="scene-hint" aria-live="polite">Gira el cubo 3D con el dedo y rompe los 3 precintos</p>
-        <button id="btn-box2-action" class="btn-glass" type="button">🔎 Ir al siguiente precinto</button>
-      </div>
-    </section>
-
-    <!-- Cap. 4: HUD del juego 3D — Plot Twist #2 (Sobre lacrado) -->
-    <section
-      id="ch-envelope"
-      class="chapter chapter-3d"
-      aria-hidden="true"
-      aria-labelledby="env-title"
-    >
-      <div class="game-top">
-        <p id="env-badge" class="twist-badge">PLOT TWIST #2</p>
-        <h2 id="env-title" class="scene-title">¿En serio? ¡Ahora un sobre!</h2>
-        <p id="env-msg" class="scene-subtitle">Tranquilo Gabi, aquí ya viene lo gordo...</p>
-      </div>
-
-      <div class="game-bottom">
-        <p id="env-hint" class="scene-hint" aria-live="polite">Toca el sello de cera para romperlo</p>
-        <button id="btn-env-action" class="btn-glass" type="button">💌 Romper sello de cera</button>
-      </div>
-    </section>
-
-    <!-- Cap. 5: HUD del juego 3D — Rasca y Gana metálico -->
-    <section
-      id="ch-scratch"
-      class="chapter chapter-3d"
-      aria-hidden="true"
-      aria-labelledby="scratch-title"
-    >
-      <div class="game-top">
-        <span id="scratch-badge" class="scene-badge">RASCA Y GANA 3D</span>
-        <h2 id="scratch-title" class="scene-title">¡Rasca tu tarjeta!</h2>
-        <p id="scratch-instruction" class="scene-subtitle" aria-live="polite">Rasca la zona dorada con el dedo 👇</p>
-      </div>
-
-      <div class="game-bottom">
-        <p id="scratch-progress-text" class="scratch-status" aria-live="polite"></p>
-        <button id="btn-flip" class="btn-primary is-hidden" type="button">🔄 Dar la vuelta</button>
-        <button id="btn-reveal-now" class="btn-primary is-hidden" type="button">🎟️ Ver mi entrada</button>
-        <button id="btn-scratch-action" class="btn-glass" type="button">✨ Rascar</button>
-      </div>
-    </section>
-
-    <!-- Cap. 6: Clímax — Entrada VIP entre CIELOS + Mini reproductor + Cuenta atrás -->
+    <!-- Seccion 4: Entrada VIP entre CIELOS + Reproductor unico + Cuenta atras -->
     <section
       id="ch-ticket"
       class="chapter"
@@ -229,8 +197,8 @@
       aria-labelledby="ticket-greeting"
     >
       <header class="chapter-header">
-        <p id="ticket-kicker" class="ticket-kicker">✨ REGALO DE GASPAR DESBLOQUEADO ✨</p>
-        <h2 id="ticket-greeting" class="ticket-greeting">¡Nos vamos de concierto, Gabi!</h2>
+        <p id="ticket-kicker" class="ticket-kicker">REGALO DE GASPAR DESBLOQUEADO</p>
+        <h2 id="ticket-greeting" class="ticket-greeting">Nos vamos de concierto, Gabriel</h2>
       </header>
 
       <article id="vip-ticket" class="vip-ticket" aria-label="Entrada VIP para Paulo Londra entre CIELOS en el Movistar Arena de Madrid">
@@ -245,7 +213,7 @@
           />
           <div class="ticket-hero-overlay">
             <div class="ticket-hero-top">
-              <span class="ticket-badge">entre CIELOS TOUR · VIP PASS</span>
+              <span class="ticket-badge">entre CIELOS TOUR · PASS VIP</span>
               <span class="ticket-crest" aria-hidden="true">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <path d="M4 17L5.6 7.8L9.8 12L12 6.2L14.2 12L18.4 7.8L20 17H4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="currentColor" fill-opacity="0.22" />
@@ -277,7 +245,7 @@
             </div>
             <div class="ticket-meta">
               <span class="ticket-meta-label">Titular</span>
-              <span id="ticket-holder" class="ticket-meta-value">GABI</span>
+              <span id="ticket-holder" class="ticket-meta-value">GABRIEL</span>
             </div>
           </div>
 
@@ -288,10 +256,18 @@
                 class="player-play"
                 type="button"
                 aria-label="Reproducir o pausar canción"
-              >⏸</button>
+              >
+                <svg class="ui-icon icon-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="6" y="4" width="4" height="16" rx="1" />
+                  <rect x="14" y="4" width="4" height="16" rx="1" />
+                </svg>
+                <svg class="ui-icon icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="7 4 20 12 7 20 7 4" />
+                </svg>
+              </button>
 
               <div class="player-meta">
-                <strong id="player-track-title" class="player-title">angelical</strong>
+                <strong id="player-track-title" class="player-title">me asfixia LA CIUDAD</strong>
                 <span class="player-sub">Paulo Londra · entre CIELOS</span>
               </div>
 
@@ -302,18 +278,16 @@
                 <span class="eq-bar"></span>
               </div>
             </div>
-
-            <div class="player-pills" role="group" aria-label="Seleccionar canción">
-              <button class="track-pill is-active" type="button" data-track="angelical">angelical</button>
-              <button class="track-pill" type="button" data-track="highlights">hIGhLIGhTS</button>
-              <button class="track-pill" type="button" data-track="ciudad">me asfixia LA CIUDAD</button>
-            </div>
           </div>
 
           <div class="ticket-divider" aria-hidden="true"></div>
 
           <div class="ticket-qr-lock">
-            <span>🔒 El QR oficial se desbloquea 3 días antes en la ticketera — ¡Tu sitio ya está asegurado!</span>
+            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="11" width="16" height="10" rx="2" />
+              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+            </svg>
+            <span>El QR oficial se desbloquea 3 días antes en la ticketera. Tu sitio ya está asegurado.</span>
           </div>
 
           <p id="ticket-dedication" class="ticket-dedication"></p>
@@ -343,8 +317,22 @@
       </section>
 
       <div class="ticket-actions">
-        <button id="btn-calendar" class="btn-primary" type="button">📅 Añadir al calendario</button>
-        <button id="btn-replay" class="btn-secondary" type="button">🎁 Repetir aventura</button>
+        <button id="btn-calendar" class="btn-primary" type="button">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <line x1="16" y1="2" x2="16" y2="6" />
+            <line x1="8" y1="2" x2="8" y2="6" />
+            <line x1="3" y1="10" x2="21" y2="10" />
+          </svg>
+          <span>Añadir al calendario</span>
+        </button>
+        <button id="btn-replay" class="btn-secondary" type="button">
+          <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <polyline points="3 3 3 8 8 8" />
+          </svg>
+          <span>Repetir aventura</span>
+        </button>
       </div>
     </section>
   </main>

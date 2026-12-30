@@ -12,14 +12,14 @@ const PROFILES = {
     holder: 'GABRIEL',
     king: 'Gaspar',
     initial: 'G',
+    trackId: 'ciudad',
+    trackTitle: 'me asfixia LA CIUDAD',
     introTitle: 'Regalo para Gabriel',
     introSubtitle: 'SS. MM. los Reyes Magos de Oriente',
     introKingNote: 'Firmado personalmente por Gaspar',
     behaviorSubtitle: 'Consultando el libro real de Gaspar...',
-    behaviorVerdict: '92% · ¡Aprobado con nota! Casi perfecto… Gaspar aprueba este regalo 😏',
-    box2Msg: 'Gaspar dice que lo bueno se hace esperar 😏',
-    envMsg: 'Tranquilo Gabi, aquí dentro ya viene lo gordo...',
-    dedication: 'Gaspar sabía exactamente lo que querías. ¡Nos vamos entre CIELOS en el Movistar Arena!',
+    behaviorVerdict: '92% — Aprobado con nota. Casi perfecto; Gaspar autoriza la entrega.',
+    dedication: 'Gaspar sabía exactamente lo que querías. Nos vamos entre CIELOS al Movistar Arena.',
   },
   ga: {
     key: 'ga',
@@ -28,14 +28,14 @@ const PROFILES = {
     holder: 'GABRIELA',
     king: 'Gaspar',
     initial: 'G',
+    trackId: 'highlights',
+    trackTitle: 'hIGhLIGhTS',
     introTitle: 'Regalo para Gabriela',
     introSubtitle: 'SS. MM. los Reyes Magos de Oriente',
     introKingNote: 'Firmado personalmente por Gaspar',
     behaviorSubtitle: 'Consultando el libro real de Gaspar...',
-    behaviorVerdict: '92% · ¡Aprobado con nota! Gaspar tiene algo muy especial para ti 😏',
-    box2Msg: 'Gaspar dice que lo bueno se hace esperar 😏',
-    envMsg: 'Tranquila Gabriela, aquí dentro ya viene lo bueno...',
-    dedication: 'Gaspar reservó tu sitio para vivir entre CIELOS en directo. ¡A disfrutarlo en Madrid!',
+    behaviorVerdict: '92% — Aprobado con nota. Gaspar tiene algo muy especial guardado para ti.',
+    dedication: 'Gaspar ha reservado tu sitio para vivir entre CIELOS en directo en Madrid.',
   },
   s: {
     key: 's',
@@ -44,14 +44,14 @@ const PROFILES = {
     holder: 'SANTIAGO',
     king: 'Melchor',
     initial: 'M',
+    trackId: 'angelical',
+    trackTitle: 'angelical',
     introTitle: 'Regalo para Santiago',
     introSubtitle: 'SS. MM. los Reyes Magos de Oriente',
     introKingNote: 'Firmado personalmente por Melchor',
     behaviorSubtitle: 'Consultando el libro real de Melchor...',
-    behaviorVerdict: '92% · ¡Aprobado con nota! Melchor lo tiene clarísimo este año 😏',
-    box2Msg: 'Melchor dice que lo bueno se hace esperar 😏',
-    envMsg: 'Tranquilo Santi, aquí dentro ya viene lo bueno...',
-    dedication: 'Melchor lo tenía clarísimo: esta noche entre CIELOS en Madrid va a ser histórica. ¡Nos vemos allí!',
+    behaviorVerdict: '92% — Aprobado con nota. Melchor lo tiene clarísimo este año.',
+    dedication: 'Melchor lo tenía clarísimo: esta noche entre CIELOS en Madrid no te la podías perder.',
   },
 };
 
@@ -66,35 +66,25 @@ const PROFILE_ALIASES = {
   santiago: 's',
 };
 
-const CHAPTERS = [
-  'ch-intro',
-  'ch-behavior',
-  'ch-box1',
-  'ch-box2',
-  'ch-envelope',
-  'ch-scratch',
-  'ch-ticket',
-];
+const CHAPTERS = ['ch-intro', 'ch-behavior', 'ch-3d', 'ch-ticket'];
 
-const DEFAULT_TEXTS = {
-  box1Hint: 'Toca el lazo dorado para desatarlo',
-  box1Action: '🎀 Desatar / Abrir',
-  box2Hint: 'Gira el cubo 3D con el dedo y rompe los 3 precintos',
-  box2Action: '🔎 Ir al siguiente precinto',
-  envHint: 'Toca el sello de cera para romperlo',
-  envAction: '💌 Romper sello de cera',
-  envActionPull: '✨ Sacar tarjeta',
-  scratchInstruction: 'Rasca la zona dorada con el dedo 👇',
-  scratchFrontDone: 'Cara incorrecta… dale la vuelta a la tarjeta 🔄',
-  scratchBackStart: 'Ahora sí… rasca esta cara 👀',
-  scratchActionFront: '✨ Rascar',
-  scratchActionBack: '✨ Rascar Cara B',
-  cdNote: 'Domingo 21 de marzo de 2027 · 20:30 h · Movistar Arena',
+const PHASE_COPY = {
+  box1: { title: 'Tu regalo', sub: '' },
+  box2: { title: 'Otra caja dentro', sub: '' },
+  envelope: { title: 'Un sobre', sub: '' },
+  envelopeOpen: { title: '', sub: '' },
+  scratchFront: { title: '', sub: '' },
+  scratchFrontRevealed: { title: '', sub: '' },
+  scratchBack: { title: '', sub: '' },
+  scratchBackRevealed: { title: '', sub: '' },
 };
 
+const COUNTDOWN_NOTE = 'Domingo 21 de marzo de 2027 · 20:30 h · Movistar Arena';
+const COUNTDOWN_DONE_NOTE = 'Hoy es el gran día. Nos vemos en el Movistar Arena.';
 const CONCERT_TARGET_MS = new Date('2027-03-21T20:30:00+01:00').getTime();
 const BEHAVIOR_TARGET_PCT = 92;
 const BEHAVIOR_DURATION_MS = 1900;
+const HUD_FADE_MS = 180;
 
 /* =========================================================================
  * 2. Helpers
@@ -122,6 +112,10 @@ const vibrate = (pattern) => {
     /* ignore vibration errors */
   }
 };
+
+function findTrack(trackId) {
+  return TRACKS.find((t) => t.id === trackId) || TRACKS[0];
+}
 
 function resolveProfile() {
   try {
@@ -159,30 +153,14 @@ const dom = {
   behaviorVerdict: $('behavior-verdict'),
   btnBehaviorNext: $('btn-behavior-next'),
 
-  // Cap 2 — Box 1 3D
-  box1Dots: $('box1-dots'),
-  box1Hint: $('box1-hint'),
-  btnBox1Action: $('btn-box1-action'),
-
-  // Cap 3 — Box 2 3D
-  box2Msg: $('box2-msg'),
-  box2Count: $('box2-count'),
-  box2Hint: $('box2-hint'),
-  btnBox2Action: $('btn-box2-action'),
-
-  // Cap 4 — Envelope 3D
-  envMsg: $('env-msg'),
-  envHint: $('env-hint'),
-  btnEnvAction: $('btn-env-action'),
-
-  // Cap 5 — True 3D Scratch Card HUD
-  scratchInstruction: $('scratch-instruction'),
-  scratchProgressText: $('scratch-progress-text'),
+  // Cap 2 — Continuous 3D Experience Overlay (Minimal HUD)
+  ch3d: $('ch-3d'),
+  immersiveTop: document.querySelector('#ch-3d .immersive-top'),
+  scene3dTitle: $('scene3d-title'),
+  scene3dSub: $('scene3d-sub'),
   btnFlip: $('btn-flip'),
-  btnRevealNow: $('btn-reveal-now'),
-  btnScratchAction: $('btn-scratch-action'),
 
-  // Cap 6 — VIP Ticket entre CIELOS
+  // Cap 3 — VIP Ticket entre CIELOS (Single Exclusive Track)
   ticketKicker: $('ticket-kicker'),
   ticketGreeting: $('ticket-greeting'),
   ticketHolder: $('ticket-holder'),
@@ -191,7 +169,6 @@ const dom = {
   ticketPlayer: document.querySelector('.ticket-player'),
   btnPlayToggle: $('btn-play-toggle'),
   playerTrackTitle: $('player-track-title'),
-  trackPills: Array.from(document.querySelectorAll('[data-track]')),
   cdDays: $('cd-days'),
   cdHours: $('cd-hours'),
   cdMins: $('cd-mins'),
@@ -202,9 +179,6 @@ const dom = {
 };
 
 const chapters = CHAPTERS.map((id) => $(id));
-const box1DotEls = dom.box1Dots
-  ? Array.from(dom.box1Dots.querySelectorAll('.tap-dot'))
-  : [];
 
 /* =========================================================================
  * 4. Sound Engine (safe wrapper)
@@ -228,7 +202,7 @@ const sound = {
   playSfx(name) {
     try { rawSound?.playSfx?.(name); } catch { /* noop */ }
   },
-  playConcertTrack(trackId = 'angelical') {
+  playConcertTrack(trackId = profile.trackId) {
     try { rawSound?.playConcertTrack?.(trackId); } catch { /* noop */ }
   },
   toggleTrackPlayback() {
@@ -248,9 +222,9 @@ const sound = {
   },
   getState() {
     try {
-      return rawSound?.getState?.() || { muted: false, playingTrack: false, trackId: 'angelical' };
+      return rawSound?.getState?.() || { muted: false, playingTrack: false, trackId: profile.trackId };
     } catch {
-      return { muted: false, playingTrack: false, trackId: 'angelical' };
+      return { muted: false, playingTrack: false, trackId: profile.trackId };
     }
   },
   onStateChange(cb) {
@@ -262,26 +236,34 @@ const sound = {
 };
 
 /* =========================================================================
- * 5. State
+ * 5. State & Read-Only Debug Hook
  * ========================================================================= */
 const state = {
   chapter: 0,
   engine3d: null,
   webglFailed: false,
-  fallbackScene: null,
-  fallbackStep: 0,
-  fallbackCallbacks: null,
   transitionToken: 0,
   behaviorAnimId: 0,
   countdownTimerId: 0,
-  scratchFlipped: false,
-  scratchFlipping: false,
-  frontCleared: false,
-  backCleared: false,
-  scratchCompleted: false,
-  playerTrackId: 'angelical',
+  hudFadeTimerId: 0,
+  currentPhase: null,
+  flipping: false,
+  backRevealedFired: false,
+  trackStarted: false,
   playerPlaying: false,
 };
+
+try {
+  Object.defineProperty(window, '__giftEngine', {
+    configurable: true,
+    enumerable: false,
+    get() {
+      return state.engine3d;
+    },
+  });
+} catch {
+  /* ignore if window property cannot be redefined */
+}
 
 /* =========================================================================
  * 6. Profile Hydration
@@ -294,20 +276,19 @@ function applyProfile() {
   setText(dom.introKingNote, profile.introKingNote);
   setText(dom.behaviorSubtitle, profile.behaviorSubtitle);
   setText(dom.behaviorVerdict, profile.behaviorVerdict);
-  setText(dom.box2Msg, profile.box2Msg);
-  setText(dom.envMsg, profile.envMsg);
 
-  setText(dom.ticketKicker, `✨ REGALO DE ${profile.king.toUpperCase()} DESBLOQUEADO ✨`);
-  setText(dom.ticketGreeting, `¡Nos vamos de concierto, ${profile.name}!`);
+  setText(dom.ticketKicker, `REGALO DE ${profile.king.toUpperCase()} DESBLOQUEADO`);
+  setText(dom.ticketGreeting, `Nos vamos de concierto, ${profile.fullName}`);
   setText(dom.ticketHolder, profile.holder);
   setText(dom.ticketDedication, profile.dedication);
+  setText(dom.playerTrackTitle, profile.trackTitle || findTrack(profile.trackId).title);
 }
 
 /* =========================================================================
- * 7. Chapter State Machine (0..6)
+ * 7. Chapter State Machine (0..3)
  * ========================================================================= */
 function updateViewport3DVisibility(index) {
-  const is3DChapter = index >= 2 && index <= 5;
+  const is3DChapter = index === 2;
   if (dom.viewport3d) {
     dom.viewport3d.classList.toggle('is-visible', is3DChapter && !state.webglFailed);
     dom.viewport3d.setAttribute('aria-hidden', is3DChapter ? 'false' : 'true');
@@ -338,12 +319,12 @@ function goToChapter(index) {
   });
 
   if (dom.body) {
-    dom.body.classList.toggle('mode-cielos', target === 6);
+    dom.body.classList.toggle('mode-cielos', target === 3);
   }
 
   updateViewport3DVisibility(target);
 
-  if (target === 6) {
+  if (target === 3) {
     startCountdown();
   } else {
     stopCountdown();
@@ -407,11 +388,9 @@ function behaviorEase(t) {
   const knee = 84;
   if (t <= split) {
     const u = t / split;
-    // Cubic ease-out reaching 84% smoothly
     return knee * (1 - Math.pow(1 - u, 3));
   }
   const u = (t - split) / (1 - split);
-  // Dramatic slow glide from 84% to exactly 92%
   const easedTail = 1 - Math.pow(1 - u, 2.8);
   return knee + (BEHAVIOR_TARGET_PCT - knee) * easedTail;
 }
@@ -422,7 +401,6 @@ function startBehaviorChapter() {
   const myToken = state.transitionToken;
 
   if (prefersReducedMotion()) {
-    sound.playSfx('wrapped');
     revealBehaviorVerdict();
     return;
   }
@@ -453,7 +431,7 @@ function startBehaviorChapter() {
       state.behaviorAnimId = requestAnimationFrame(tick);
     } else {
       state.behaviorAnimId = 0;
-      sound.playSfx('wrapped');
+      sound.playSfx('ribbon');
       vibrate([18, 28, 28]);
       revealBehaviorVerdict();
     }
@@ -463,8 +441,53 @@ function startBehaviorChapter() {
 }
 
 /* =========================================================================
- * 9. Lazy 3D Engine Init + Accessible Fallback
+ * 9. Cap. 2 — Continuous 3D Experience & Minimal Whisper HUD
  * ========================================================================= */
+function cancelHudFade() {
+  if (state.hudFadeTimerId) {
+    clearTimeout(state.hudFadeTimerId);
+    state.hudFadeTimerId = 0;
+  }
+}
+
+function setImmersiveText(title, sub = '', immediate = false) {
+  cancelHudFade();
+  const nextTitle = title || '';
+  const nextSub = sub || '';
+  const currentTitle = dom.scene3dTitle?.textContent || '';
+  const currentSub = dom.scene3dSub?.textContent || '';
+
+  if (immediate || prefersReducedMotion() || (!currentTitle && !currentSub)) {
+    setText(dom.scene3dTitle, nextTitle);
+    setText(dom.scene3dSub, nextSub);
+    dom.immersiveTop?.classList.remove('is-fading');
+    return;
+  }
+
+  if (nextTitle === currentTitle && nextSub === currentSub) {
+    return;
+  }
+
+  dom.immersiveTop?.classList.add('is-fading');
+  state.hudFadeTimerId = window.setTimeout(() => {
+    state.hudFadeTimerId = 0;
+    setText(dom.scene3dTitle, nextTitle);
+    setText(dom.scene3dSub, nextSub);
+    dom.immersiveTop?.classList.remove('is-fading');
+  }, HUD_FADE_MS);
+}
+
+function resetImmersiveHud() {
+  cancelHudFade();
+  state.currentPhase = null;
+  state.flipping = false;
+  state.backRevealedFired = false;
+  dom.immersiveTop?.classList.remove('is-quiet', 'is-fading');
+  setText(dom.scene3dTitle, '');
+  setText(dom.scene3dSub, '');
+  dom.btnFlip?.classList.add('is-hidden');
+}
+
 function ensureEngine3D() {
   if (state.engine3d) return state.engine3d;
   if (state.webglFailed || !dom.viewport3d) return null;
@@ -475,7 +498,7 @@ function ensureEngine3D() {
     state.engine3d = engine;
     return engine;
   } catch (err) {
-    console.warn('WebGL/3D engine unavailable, using tap fallback:', err);
+    console.warn('WebGL/3D engine unavailable:', err);
     state.webglFailed = true;
     if (dom.viewport3d) {
       dom.viewport3d.classList.remove('is-visible');
@@ -484,97 +507,11 @@ function ensureEngine3D() {
   }
 }
 
-function advanceActive3DAction() {
-  if (state.engine3d && !state.webglFailed) {
-    try {
-      state.engine3d.advanceAction?.();
-      return;
-    } catch (err) {
-      console.warn('engine3d.advanceAction error:', err);
-    }
-  }
-
-  // Fallback state machine (guarantees full progression without WebGL)
-  const cb = state.fallbackCallbacks;
-  if (!cb) return;
-
-  if (state.fallbackScene === 'box1') {
-    state.fallbackStep += 1;
-    if (state.fallbackStep === 1) {
-      cb.onSfx?.('ribbon');
-      cb.onProgress?.(1, 3, '¡Lazo fuera! Toca la caja para aflojar la tapa');
-    } else if (state.fallbackStep === 2) {
-      cb.onSfx?.('shake');
-      cb.onProgress?.(2, 3, '¡Algo brilla dentro! Un toque más para abrirla');
-    } else if (state.fallbackStep === 3) {
-      cb.onSfx?.('openBox');
-      cb.onProgress?.(3, 3, '¡Espera… hay otra caja dentro!');
-      const token = state.transitionToken;
-      window.setTimeout(() => {
-        if (state.transitionToken === token) cb.onComplete?.();
-      }, 650);
-    }
-  } else if (state.fallbackScene === 'box2') {
-    state.fallbackStep += 1;
-    const found = Math.min(state.fallbackStep, 3);
-    if (found < 3) {
-      cb.onSfx?.('seal');
-      cb.onProgress?.(found, 3, `¡Bien! Quedan ${3 - found} precinto${3 - found === 1 ? '' : 's'}`);
-    } else if (state.fallbackStep === 3) {
-      cb.onSfx?.('openBox');
-      cb.onProgress?.(3, 3, '¡Los 3 precintos fuera! Abriendo…');
-      const token = state.transitionToken;
-      window.setTimeout(() => {
-        if (state.transitionToken === token) cb.onComplete?.();
-      }, 650);
-    }
-  } else if (state.fallbackScene === 'envelope') {
-    state.fallbackStep += 1;
-    if (state.fallbackStep === 1) {
-      cb.onSfx?.('wax');
-      cb.onProgress?.(1, '¡Sello roto! Toca para sacar la tarjeta');
-    } else if (state.fallbackStep === 2) {
-      cb.onSfx?.('cardSlide');
-      cb.onProgress?.(2, '¡Tarjeta extraída!');
-      const token = state.transitionToken;
-      window.setTimeout(() => {
-        if (state.transitionToken === token) cb.onComplete?.();
-      }, 550);
-    }
-  } else if (state.fallbackScene === 'scratch') {
-    if (!state.frontCleared) {
-      state.fallbackStep += 1;
-      cb.onSfx?.('scratch');
-      if (state.fallbackStep === 1) {
-        cb.onProgress?.('front', 50);
-      } else {
-        cb.onProgress?.('front', 100);
-        cb.onSfx?.('troll');
-        cb.onFrontRevealed?.();
-      }
-    } else if (!state.scratchFlipped) {
-      triggerScratchFlip();
-    } else if (!state.backCleared) {
-      state.fallbackStep += 1;
-      cb.onSfx?.('scratch');
-      if (state.fallbackStep <= 3) {
-        cb.onProgress?.('back', 55);
-      } else {
-        cb.onProgress?.('back', 100);
-        cb.onSfx?.('fanfare');
-        cb.onBackRevealed?.();
-        const token = state.transitionToken;
-        window.setTimeout(() => {
-          if (state.transitionToken === token) cb.onComplete?.();
-        }, 1050);
-      }
-    }
-  }
-}
-
 function triggerScratchFlip() {
-  if (state.scratchFlipped || state.scratchFlipping || !state.frontCleared) return;
-  state.scratchFlipping = true;
+  if (state.flipping || state.chapter !== 2) return;
+  if (state.currentPhase !== 'scratchFrontRevealed') return;
+  state.flipping = true;
+  dom.btnFlip?.classList.add('is-hidden');
 
   if (state.engine3d && !state.webglFailed) {
     try {
@@ -582,284 +519,130 @@ function triggerScratchFlip() {
       return;
     } catch (err) {
       console.warn('engine3d.flipCard error:', err);
-      state.scratchFlipping = false;
+      state.flipping = false;
     }
   }
-
-  // Fallback flip
-  const cb = state.fallbackCallbacks;
-  cb?.onSfx?.('flip');
-  const token = state.transitionToken;
-  window.setTimeout(() => {
-    if (state.transitionToken !== token) return;
-    state.scratchFlipping = false;
-    cb?.onFlipped?.();
-  }, 320);
 }
 
-function setBox1Dots(filledCount, total = 3) {
-  box1DotEls.forEach((dot, idx) => {
-    dot.classList.toggle('is-filled', idx < clamp(filledCount, 0, total));
-  });
-}
+function handlePhaseChange(phase, myToken) {
+  if (state.transitionToken !== myToken || state.chapter !== 2) return;
+  state.currentPhase = phase;
 
-function handle3DSfx(name) {
-  sound.playSfx(name);
-  if (name === 'openBox') {
-    vibrate([30, 30, 50]);
-  } else {
-    vibrate(25);
+  const copy = PHASE_COPY[phase] || { title: '', sub: '' };
+
+  if (phase === 'box1' || phase === 'box2' || phase === 'envelope') {
+    dom.immersiveTop?.classList.remove('is-quiet');
+    dom.btnFlip?.classList.add('is-hidden');
+    state.flipping = false;
+    setImmersiveText(copy.title, copy.sub, phase === 'box1');
+    return;
+  }
+
+  if (phase === 'envelopeOpen' || phase === 'scratchFront') {
+    dom.btnFlip?.classList.add('is-hidden');
+    state.flipping = false;
+    setImmersiveText('', '');
+    return;
+  }
+
+  if (phase === 'scratchFrontRevealed') {
+    state.flipping = false;
+    setImmersiveText('', '');
+    dom.btnFlip?.classList.remove('is-hidden');
+    vibrate([26, 36, 26]);
+    return;
+  }
+
+  if (phase === 'scratchBack') {
+    state.flipping = false;
+    dom.btnFlip?.classList.add('is-hidden');
+    setImmersiveText('', '');
+    vibrate(20);
+    return;
+  }
+
+  if (phase === 'scratchBackRevealed') {
+    state.flipping = false;
+    dom.btnFlip?.classList.add('is-hidden');
+    setImmersiveText('', '');
+    if (!state.backRevealedFired) {
+      state.backRevealedFired = true;
+      launchConfetti(150);
+      vibrate([40, 40, 80, 40, 120]);
+      state.trackStarted = true;
+      sound.playConcertTrack(profile.trackId);
+      syncPlayerUI({
+        ...sound.getState(),
+        trackId: profile.trackId,
+        playingTrack: true,
+      });
+    }
   }
 }
 
-/* =========================================================================
- * 10. Cap. 2, 3, 4 — 3D Gift Scenes
- * ========================================================================= */
-function startBox1() {
-  setBox1Dots(0, 3);
-  setText(dom.box1Hint, DEFAULT_TEXTS.box1Hint);
-  setText(dom.btnBox1Action, DEFAULT_TEXTS.box1Action);
-
+function start3DSequence() {
+  resetImmersiveHud();
   goToChapter(2);
   const myToken = state.transitionToken;
   let completed = false;
 
   const callbacks = {
-    onProgress(step, total, hintText) {
-      if (state.transitionToken !== myToken) return;
-      setBox1Dots(step, total || 3);
-      if (hintText) setText(dom.box1Hint, hintText);
-      if (step === 1) setText(dom.btnBox1Action, '📦 Aflojar la tapa');
-      else if (step === 2) setText(dom.btnBox1Action, '✨ Abrir la caja');
-      else if (step >= 3) setText(dom.btnBox1Action, '🎉 ¡Abierta!');
+    onPhaseChange(phase) {
+      handlePhaseChange(phase, myToken);
     },
-    onSfx: handle3DSfx,
-    onComplete() {
-      if (completed || state.transitionToken !== myToken) return;
-      completed = true;
-      startBox2();
-    },
-  };
-
-  const engine = ensureEngine3D();
-  if (engine && !state.webglFailed) {
-    try {
-      state.fallbackScene = null;
-      state.fallbackCallbacks = null;
-      engine.showBox1(profile, callbacks);
-      updateViewport3DVisibility(2);
-      return;
-    } catch (err) {
-      console.warn('showBox1 failed, falling back:', err);
-      state.webglFailed = true;
-      updateViewport3DVisibility(2);
-    }
-  }
-
-  state.fallbackScene = 'box1';
-  state.fallbackStep = 0;
-  state.fallbackCallbacks = callbacks;
-  setText(dom.box1Hint, 'Pulsa el botón para abrir tu regalo (3 toques)');
-}
-
-function startBox2() {
-  setText(dom.box2Count, '0 / 3');
-  setText(dom.box2Hint, DEFAULT_TEXTS.box2Hint);
-  setText(dom.btnBox2Action, DEFAULT_TEXTS.box2Action);
-
-  goToChapter(3);
-  const myToken = state.transitionToken;
-  let completed = false;
-
-  const callbacks = {
-    onProgress(found, total, hintText) {
-      if (state.transitionToken !== myToken) return;
-      const tot = total || 3;
-      setText(dom.box2Count, `${found} / ${tot}`);
-      if (hintText) setText(dom.box2Hint, hintText);
-      if (found >= tot) setText(dom.btnBox2Action, '✨ Abriendo cubo…');
-    },
-    onSfx: handle3DSfx,
-    onComplete() {
-      if (completed || state.transitionToken !== myToken) return;
-      completed = true;
-      startEnvelope();
-    },
-  };
-
-  const engine = ensureEngine3D();
-  if (engine && !state.webglFailed) {
-    try {
-      state.fallbackScene = null;
-      state.fallbackCallbacks = null;
-      engine.showBox2(profile, callbacks);
-      updateViewport3DVisibility(3);
-      return;
-    } catch (err) {
-      console.warn('showBox2 failed, falling back:', err);
-      state.webglFailed = true;
-      updateViewport3DVisibility(3);
-    }
-  }
-
-  state.fallbackScene = 'box2';
-  state.fallbackStep = 0;
-  state.fallbackCallbacks = callbacks;
-  setText(dom.box2Hint, 'Pulsa el botón para romper los 3 precintos');
-}
-
-function startEnvelope() {
-  setText(dom.envHint, DEFAULT_TEXTS.envHint);
-  setText(dom.btnEnvAction, DEFAULT_TEXTS.envAction);
-
-  goToChapter(4);
-  const myToken = state.transitionToken;
-  let completed = false;
-
-  const callbacks = {
-    onProgress(stage, totalOrHint, maybeHint) {
-      if (state.transitionToken !== myToken) return;
-      const hintText = typeof totalOrHint === 'string' ? totalOrHint : maybeHint;
-      if (hintText) setText(dom.envHint, hintText);
-      if (stage === 1) {
-        setText(dom.btnEnvAction, DEFAULT_TEXTS.envActionPull);
-      } else if (stage >= 2) {
-        setText(dom.btnEnvAction, '🃏 ¡Extrayendo!');
-      }
-    },
-    onSfx: handle3DSfx,
-    onComplete() {
-      if (completed || state.transitionToken !== myToken) return;
-      completed = true;
-      startScratch();
-    },
-  };
-
-  const engine = ensureEngine3D();
-  if (engine && !state.webglFailed) {
-    try {
-      state.fallbackScene = null;
-      state.fallbackCallbacks = null;
-      engine.showEnvelope(profile, callbacks);
-      updateViewport3DVisibility(4);
-      return;
-    } catch (err) {
-      console.warn('showEnvelope failed, falling back:', err);
-      state.webglFailed = true;
-      updateViewport3DVisibility(4);
-    }
-  }
-
-  state.fallbackScene = 'envelope';
-  state.fallbackStep = 0;
-  state.fallbackCallbacks = callbacks;
-  setText(dom.envHint, 'Pulsa el botón para romper el sello de cera');
-}
-
-/* =========================================================================
- * 11. Cap. 5 — True 3D Scratch Card (wired to scene3d.js)
- * ========================================================================= */
-function resetScratchHud() {
-  state.scratchFlipped = false;
-  state.scratchFlipping = false;
-  state.frontCleared = false;
-  state.backCleared = false;
-  state.scratchCompleted = false;
-
-  setText(dom.scratchInstruction, DEFAULT_TEXTS.scratchInstruction);
-  setText(dom.scratchProgressText, '');
-  dom.btnFlip?.classList.add('is-hidden');
-  dom.btnRevealNow?.classList.add('is-hidden');
-  setText(dom.btnScratchAction, DEFAULT_TEXTS.scratchActionFront);
-  dom.btnScratchAction?.classList.remove('is-hidden');
-}
-
-function goToTicketFromScratch() {
-  if (state.scratchCompleted) return;
-  state.scratchCompleted = true;
-  goToChapter(6);
-}
-
-function startScratch() {
-  resetScratchHud();
-  goToChapter(5);
-  const myToken = state.transitionToken;
-
-  const callbacks = {
-    onProgress(side, pct) {
-      if (state.transitionToken !== myToken) return;
-      if (side === 'front' && state.frontCleared) return;
-      if (side === 'back' && state.backCleared) return;
-      const rounded = clamp(Math.round(Number(pct) || 0), 0, 100);
-      if (rounded > 0) {
-        setText(dom.scratchProgressText, `${rounded}% rascado`);
-      }
-    },
-    onFrontRevealed() {
-      if (state.transitionToken !== myToken || state.frontCleared) return;
-      state.frontCleared = true;
-      vibrate([30, 40, 30]);
-      setText(dom.scratchInstruction, DEFAULT_TEXTS.scratchFrontDone);
-      setText(dom.scratchProgressText, '');
-      dom.btnScratchAction?.classList.add('is-hidden');
-      dom.btnFlip?.classList.remove('is-hidden');
-    },
-    onFlipped() {
-      if (state.transitionToken !== myToken) return;
-      state.scratchFlipping = false;
-      state.scratchFlipped = true;
-      vibrate(22);
-      dom.btnFlip?.classList.add('is-hidden');
-      if (!state.backCleared) {
-        setText(dom.btnScratchAction, DEFAULT_TEXTS.scratchActionBack);
-        dom.btnScratchAction?.classList.remove('is-hidden');
-        setText(dom.scratchInstruction, DEFAULT_TEXTS.scratchBackStart);
-        setText(dom.scratchProgressText, '');
-      }
-    },
-    onBackRevealed() {
-      if (state.transitionToken !== myToken || state.backCleared) return;
-      state.backCleared = true;
-      dom.btnScratchAction?.classList.add('is-hidden');
-      dom.btnFlip?.classList.add('is-hidden');
-      dom.btnRevealNow?.classList.remove('is-hidden');
-      setText(dom.scratchProgressText, '🎉 ¡PREMIO DESBLOQUEADO!');
-      launchConfetti(140);
-      vibrate([40, 40, 80, 40, 120]);
-      sound.playConcertTrack('angelical');
+    onUserInteract() {
+      if (state.transitionToken !== myToken || state.chapter !== 2) return;
+      dom.immersiveTop?.classList.add('is-quiet');
     },
     onSfx(name) {
+      if (state.transitionToken !== myToken || state.chapter !== 2) return;
       sound.playSfx(name);
+      if (name === 'openBox') {
+        vibrate([30, 30, 50]);
+      } else if (name === 'ribbon' || name === 'seal' || name === 'wax' || name === 'shake') {
+        vibrate(22);
+      }
     },
     onComplete() {
-      if (state.transitionToken !== myToken || state.chapter !== 5) return;
-      goToTicketFromScratch();
+      if (completed || state.transitionToken !== myToken || state.chapter !== 2) return;
+      completed = true;
+      goToChapter(3);
     },
   };
 
   const engine = ensureEngine3D();
-  if (engine && !state.webglFailed && typeof engine.showScratchCard === 'function') {
+  if (engine && !state.webglFailed && typeof engine.startSequence === 'function') {
     try {
-      state.fallbackScene = null;
-      state.fallbackCallbacks = null;
-      engine.showScratchCard(profile, callbacks);
-      updateViewport3DVisibility(5);
+      engine.startSequence(profile, callbacks);
+      updateViewport3DVisibility(2);
       return;
     } catch (err) {
-      console.warn('showScratchCard failed, falling back:', err);
+      console.warn('startSequence failed:', err);
       state.webglFailed = true;
-      updateViewport3DVisibility(5);
+      updateViewport3DVisibility(2);
     }
   }
 
-  state.fallbackScene = 'scratch';
-  state.fallbackStep = 0;
-  state.fallbackCallbacks = callbacks;
-  setText(dom.scratchInstruction, 'Pulsa el botón para rascar tu tarjeta');
+  // Graceful non-WebGL fallback: show poetic copy and proceed to ticket on click
+  setImmersiveText(profile.introTitle, 'Toca para continuar');
+  const onFallbackTap = () => {
+    dom.ch3d?.removeEventListener('click', onFallbackTap);
+    if (state.transitionToken !== myToken || state.chapter !== 2 || completed) return;
+    completed = true;
+    state.trackStarted = true;
+    sound.playConcertTrack(profile.trackId);
+    launchConfetti(150);
+    goToChapter(3);
+  };
+  window.setTimeout(() => {
+    if (state.transitionToken === myToken && state.chapter === 2) {
+      dom.ch3d?.addEventListener('click', onFallbackTap, { once: true });
+    }
+  }, 150);
 }
 
 /* =========================================================================
- * 12. Celebratory Confetti Burst (#confetti-canvas)
+ * 10. Celebratory Confetti Burst (#confetti-canvas)
  * ========================================================================= */
 const confetti = (() => {
   let ctx = null;
@@ -946,7 +729,7 @@ const confetti = (() => {
     }
   }
 
-  function burst(count = 120) {
+  function burst(count = 140) {
     if (prefersReducedMotion() || !dom.confettiCanvas) return;
     if (!ctx || width !== window.innerWidth) resize();
     if (!ctx) return;
@@ -998,20 +781,15 @@ const confetti = (() => {
   return { resize, burst, clear };
 })();
 
-function launchConfetti(count = 140) {
+function launchConfetti(count = 150) {
   confetti.burst(count);
 }
 
 /* =========================================================================
- * 13. Cap. 6 — Mini Music Player, Countdown, Holo Tilt & .ics Export
+ * 11. Cap. 3 — Single-Track Player, Countdown, Holo Tilt & .ics Export
  * ========================================================================= */
-function findTrack(trackId) {
-  return TRACKS.find((t) => t.id === trackId) || TRACKS[0];
-}
-
 function syncSoundButton(muted) {
   if (!dom.btnSound) return;
-  dom.btnSound.textContent = muted ? '🔇' : '🔊';
   dom.btnSound.setAttribute('aria-pressed', muted ? 'false' : 'true');
   dom.btnSound.setAttribute('aria-label', muted ? 'Activar sonido' : 'Silenciar sonido');
 }
@@ -1020,31 +798,23 @@ function syncPlayerUI(audioState) {
   const s = audioState || sound.getState();
   const muted = Boolean(s.muted);
   const playing = Boolean(s.playingTrack);
-  const track = findTrack(s.trackId || state.playerTrackId);
+  const trackTitle = profile.trackTitle || findTrack(profile.trackId).title;
 
-  state.playerTrackId = track.id;
   state.playerPlaying = playing;
 
   syncSoundButton(muted);
-  setText(dom.playerTrackTitle, track.title);
+  setText(dom.playerTrackTitle, trackTitle);
 
   if (dom.btnPlayToggle) {
-    dom.btnPlayToggle.textContent = playing ? '⏸' : '▶';
     dom.btnPlayToggle.setAttribute(
       'aria-label',
-      playing ? `Pausar ${track.title}` : `Reproducir ${track.title}`
+      playing ? `Pausar ${trackTitle}` : `Reproducir ${trackTitle}`
     );
   }
 
   if (dom.ticketPlayer) {
     dom.ticketPlayer.classList.toggle('is-playing', playing && !muted);
   }
-
-  dom.trackPills.forEach((pill) => {
-    const active = pill.dataset.track === track.id;
-    pill.classList.toggle('is-active', active);
-    pill.setAttribute('aria-pressed', active ? 'true' : 'false');
-  });
 }
 
 function updateCountdown() {
@@ -1054,7 +824,7 @@ function updateCountdown() {
     setText(dom.cdHours, '00');
     setText(dom.cdMins, '00');
     setText(dom.cdSecs, '00');
-    setText(dom.cdNote, '🎉 ¡HOY ES EL GRAN DÍA! Nos vemos en el Movistar Arena');
+    setText(dom.cdNote, COUNTDOWN_DONE_NOTE);
     return;
   }
 
@@ -1068,7 +838,7 @@ function updateCountdown() {
   setText(dom.cdHours, pad2(hours));
   setText(dom.cdMins, pad2(mins));
   setText(dom.cdSecs, pad2(secs));
-  setText(dom.cdNote, DEFAULT_TEXTS.cdNote);
+  setText(dom.cdNote, COUNTDOWN_NOTE);
 }
 
 function startCountdown() {
@@ -1131,12 +901,12 @@ function downloadCalendarIcs() {
     'DTEND:20270321T223000Z',
     'SUMMARY:Concierto Paulo Londra — entre CIELOS Tour',
     'LOCATION:Movistar Arena, Av. de Felipe II, s/n, 28009 Madrid',
-    `DESCRIPTION:Regalo especial de ${profile.king} para ${profile.name}.\\nRecuerda: el QR oficial se desbloquea 3 días antes en la ticketera. ¡Nos vemos entre CIELOS!`,
+    `DESCRIPTION:Regalo especial de ${profile.king} para ${profile.fullName}.\\nRecuerda: el QR oficial se desbloquea 3 días antes en la ticketera. Nos vemos entre CIELOS.`,
     'STATUS:CONFIRMED',
     'BEGIN:VALARM',
     'ACTION:DISPLAY',
     'TRIGGER:-P3D',
-    'DESCRIPTION:¡Ya se desbloquea el QR oficial de Paulo Londra en la ticketera!',
+    'DESCRIPTION:Ya se desbloquea el QR oficial de Paulo Londra en la ticketera.',
     'END:VALARM',
     'BEGIN:VALARM',
     'ACTION:DISPLAY',
@@ -1162,38 +932,25 @@ function downloadCalendarIcs() {
 }
 
 /* =========================================================================
- * 14. Replay / Full Reset
+ * 12. Replay / Full Reset
  * ========================================================================= */
 function resetExperience() {
   stopCountdown();
-  state.fallbackScene = null;
-  state.fallbackStep = 0;
-  state.fallbackCallbacks = null;
-
   confetti.clear();
   resetBehaviorBar();
-  resetScratchHud();
-
-  // Reset Cap 2..4 HUDs
-  setBox1Dots(0, 3);
-  setText(dom.box1Hint, DEFAULT_TEXTS.box1Hint);
-  setText(dom.btnBox1Action, DEFAULT_TEXTS.box1Action);
-  setText(dom.box2Count, '0 / 3');
-  setText(dom.box2Hint, DEFAULT_TEXTS.box2Hint);
-  setText(dom.btnBox2Action, DEFAULT_TEXTS.box2Action);
-  setText(dom.envHint, DEFAULT_TEXTS.envHint);
-  setText(dom.btnEnvAction, DEFAULT_TEXTS.envAction);
+  resetImmersiveHud();
+  state.trackStarted = false;
 
   sound.resetToMystery();
-  syncPlayerUI(sound.getState());
+  syncPlayerUI({ ...sound.getState(), playingTrack: false });
   goToChapter(0);
 }
 
 /* =========================================================================
- * 15. Event Wiring
+ * 13. Event Wiring
  * ========================================================================= */
 function bindEvents() {
-  // Global sound mute toggle
+  // Global sound mute toggle (SVG swapped via CSS on aria-pressed)
   dom.btnSound?.addEventListener('click', () => {
     const muted = sound.toggleMute();
     syncSoundButton(muted);
@@ -1206,70 +963,44 @@ function bindEvents() {
   // Cap 0 -> Cap 1 (0% -> 92% behavior bar)
   dom.btnStart?.addEventListener('click', () => {
     sound.unlock();
+    sound.playSfx('wrapped');
     vibrate(18);
     startBehaviorChapter();
   });
 
-  // Cap 1 -> Cap 2 (Box 1 3D)
+  // Cap 1 -> Cap 2 (Continuous 3D gift sequence)
   dom.btnBehaviorNext?.addEventListener('click', () => {
     sound.playSfx('tap');
     vibrate(18);
-    startBox1();
+    start3DSequence();
   });
 
-  // Cap 2..5 accessible helper / action buttons
-  dom.btnBox1Action?.addEventListener('click', () => {
-    vibrate(16);
-    advanceActive3DAction();
-  });
-
-  dom.btnBox2Action?.addEventListener('click', () => {
-    vibrate(16);
-    advanceActive3DAction();
-  });
-
-  dom.btnEnvAction?.addEventListener('click', () => {
-    vibrate(16);
-    advanceActive3DAction();
-  });
-
-  dom.btnScratchAction?.addEventListener('click', () => {
-    vibrate(16);
-    advanceActive3DAction();
-  });
-
-  // Cap 5 — 3D card flip & immediate ticket reveal
+  // Cap 2 — Flip 3D card once Cara A reveals "Cara incorrecta"
   dom.btnFlip?.addEventListener('click', () => {
     vibrate(18);
     triggerScratchFlip();
   });
 
-  dom.btnRevealNow?.addEventListener('click', () => {
-    sound.playSfx('tap');
-    goToTicketFromScratch();
-  });
-
-  // Cap 6 mini player controls
+  // Cap 3 — Single exclusive track play/pause toggle (SVG swapped via CSS on .is-playing)
   dom.btnPlayToggle?.addEventListener('click', () => {
     sound.unlock();
-    const isPlaying = sound.toggleTrackPlayback();
+    let isPlaying;
+    if (!state.trackStarted) {
+      state.trackStarted = true;
+      sound.playConcertTrack(profile.trackId);
+      isPlaying = true;
+    } else {
+      isPlaying = sound.toggleTrackPlayback();
+    }
     vibrate(12);
-    syncPlayerUI({ ...sound.getState(), playingTrack: isPlaying });
-  });
-
-  dom.trackPills.forEach((pill) => {
-    pill.addEventListener('click', () => {
-      const trackId = pill.dataset.track;
-      if (!trackId) return;
-      sound.unlock();
-      sound.selectTrack(trackId);
-      vibrate(12);
-      const track = findTrack(trackId);
-      syncPlayerUI({ ...sound.getState(), trackId: track.id, playingTrack: true });
+    syncPlayerUI({
+      ...sound.getState(),
+      trackId: profile.trackId,
+      playingTrack: isPlaying,
     });
   });
 
-  // Cap 6 calendar & replay
+  // Cap 3 — Calendar & Replay
   dom.btnCalendar?.addEventListener('click', () => {
     sound.playSfx('tap');
     vibrate(15);
@@ -1285,7 +1016,7 @@ function bindEvents() {
   // Responsive resize
   window.addEventListener('resize', () => {
     confetti.resize();
-    if (state.chapter >= 2 && state.chapter <= 5 && state.engine3d) {
+    if (state.chapter === 2 && state.engine3d) {
       try {
         state.engine3d.resize?.();
       } catch {
@@ -1298,14 +1029,15 @@ function bindEvents() {
 }
 
 /* =========================================================================
- * 16. Boot
+ * 14. Boot
  * ========================================================================= */
 function init() {
   applyProfile();
   confetti.resize();
   resetBehaviorBar();
+  resetImmersiveHud();
   updateCountdown();
-  syncPlayerUI(sound.getState());
+  syncPlayerUI({ ...sound.getState(), trackId: profile.trackId, playingTrack: false });
   bindEvents();
   goToChapter(0);
 }
