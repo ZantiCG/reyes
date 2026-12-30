@@ -2,10 +2,10 @@
 
 Web app móvil e interactiva creada para revelar de forma divertida (con vacile incluido) una entrada de concierto como regalo de Reyes Magos:
 
-- **Evento:** Paulo Londra — En directo en Madrid
-- **Fecha:** 21 de marzo de 2027 · 20:30 h
+- **Evento:** Paulo Londra — *entre CIELOS* Tour (en directo en Madrid)
+- **Fecha:** Domingo 21 de marzo de 2027 · 20:30 h
 - **Recinto:** Movistar Arena, Madrid
-- **Flujo sorpresa (5 escenas):** Caja de regalo 1 → Caja interior con precintos → Sobre con sello de cera → Tarjeta *Rasca y Gana* de doble cara (con truco frontal y premio en la cara B) → Entrada VIP interactiva con cuenta atrás en vivo y botón para añadir al calendario.
+- **Flujo sorpresa v2.0 (7 capítulos):** Inicio *Reyes Wrapped* con audio ambiental → Resumen cinético de estadísticas → **Caja Real 3D** interactiva (Three.js) → **Cubo Espejado 3D** con 3 precintos → **Sobre lacrado 3D** con sello de cera → Tarjeta *Rasca y Gana* metálica de doble cara con chispas (truco frontal y premio en la cara B) → **Entrada VIP *entre CIELOS*** con portada oficial, mini reproductor con 3 previews oficiales (`angelical`, `hIGhLIGhTS`, `me asfixia LA CIUDAD`), cuenta atrás en vivo y descarga `.ics` para el calendario.
 - **Sin spoilers:** tanto el `<title>` como los metadatos Open Graph evitan revelar el concierto antes de abrir la sorpresa.
 
 ---
@@ -63,10 +63,14 @@ Prueba a escanear cada pieza impresa con **al menos dos móviles distintos** (iO
 
 ```text
 reyes/
-├── index.html          # Estructura semántica de las 5 escenas y metadatos sin spoilers
-├── styles.css          # Estilos móviles, animaciones 3D y tema nocturno festivo
-├── app.js              # Perfiles (?p=g, ?p=s, ?p=ga), rasca y gana en canvas, audio y cuenta atrás
-├── qr/                 # Códigos QR (PNG + SVG, ECC M, borde 4 módulos)
+├── index.html          # Estructura semántica de los 7 capítulos y metadatos sin spoilers
+├── styles.css          # Estilos móviles, barra de historia, overlays 3D y tema entre CIELOS
+├── app.js              # Perfiles (?p=g, ?p=s, ?p=ga), estado, rasca y gana, reproductor y .ics
+├── scene3d.js          # Motor 3D Three.js (caja real, cubo espejado y sobre lacrado)
+├── audio.js            # Ambiente misterioso, SFX Web Audio y 3 previews de entre CIELOS
+├── assets/
+│   └── entre-cielos.jpg # Portada oficial del álbum entre CIELOS (Paulo Londra)
+├── qr/                 # Códigos QR (PNG + SVG, ECC M, borde 4 módulos — sin cambios)
 │   ├── qr-gabi.png
 │   ├── qr-gabi.svg
 │   ├── qr-santi.png

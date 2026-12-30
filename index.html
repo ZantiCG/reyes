@@ -3,220 +3,277 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#090D1F" />
-  <meta name="description" content="Ha llegado un envío real muy especial para ti. Ábrelo cuando estés listo para descubrir tu sorpresa de los Reyes Magos." />
+  <meta name="theme-color" content="#060A18" />
+  <meta name="description" content="Tienes un paquete especial esperando…" />
 
   <!-- Open Graph / Twitter (sin spoilers) -->
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="es_ES" />
-  <meta property="og:title" content="Un regalo de los Reyes Magos 👑" />
-  <meta property="og:description" content="Tienes un paquete pendiente de entrega de Oriente. Toca para abrirlo." />
+  <meta property="og:title" content="Tu Reyes Wrapped 2027 👑" />
+  <meta property="og:description" content="Tienes un paquete especial esperando…" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Un regalo de los Reyes Magos 👑" />
-  <meta name="twitter:description" content="Tienes un paquete pendiente de entrega de Oriente. Toca para abrirlo." />
+  <meta name="twitter:title" content="Tu Reyes Wrapped 2027 👑" />
+  <meta name="twitter:description" content="Tienes un paquete especial esperando…" />
 
-  <title>Un regalo de los Reyes Magos 👑</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090D1F'/%3E%3Cpath d='M12 44l4-22 10 10 6-14 6 14 10-10 4 22H12zm2 4h36v4H14v-4z' fill='%23F5C451'/%3E%3C/svg%3E" />
+  <title>Tu Reyes Wrapped 2027 👑</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060A18'/%3E%3Cpath d='M12 44l4-22 10 10 6-14 6 14 10-10 4 22H12zm2 4h36v4H14v-4z' fill='%23F5C85B'/%3E%3C/svg%3E" />
 
   <!-- Google Fonts con fallbacks del sistema -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Syne:wght@700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap"
     rel="stylesheet"
   />
 
   <link rel="stylesheet" href="styles.css" />
-  <script src="app.js" defer></script>
+  <script type="module" src="app.js"></script>
 </head>
 <body data-person="g">
-  <div class="stars-bg" aria-hidden="true"></div>
+  <div class="bg-cosmos" aria-hidden="true"></div>
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
-  <button
-    id="btn-sound"
-    class="sound-toggle"
-    type="button"
-    aria-label="Silenciar o activar sonido"
-    aria-pressed="true"
-  >🔊</button>
+  <header class="story-hud">
+    <div
+      id="story-progress"
+      class="story-progress"
+      role="progressbar"
+      aria-label="Progreso de la historia"
+      aria-valuemin="1"
+      aria-valuemax="7"
+      aria-valuenow="1"
+    >
+      <div class="progress-seg is-current"><span class="progress-fill"></span></div>
+      <div class="progress-seg"><span class="progress-fill"></span></div>
+      <div class="progress-seg"><span class="progress-fill"></span></div>
+      <div class="progress-seg"><span class="progress-fill"></span></div>
+      <div class="progress-seg"><span class="progress-fill"></span></div>
+      <div class="progress-seg"><span class="progress-fill"></span></div>
+      <div class="progress-seg"><span class="progress-fill"></span></div>
+    </div>
+
+    <div class="hud-bar">
+      <span id="chapter-pill" class="chapter-pill">01 / 07 · REYES 2027</span>
+      <button
+        id="btn-sound"
+        class="sound-toggle"
+        type="button"
+        aria-label="Silenciar o activar sonido"
+        aria-pressed="true"
+      >🔊</button>
+    </div>
+  </header>
 
   <main class="stage">
-    <!-- Escena 1: Primera caja de regalo -->
+    <!-- Capa 3D compartida (Capítulos 2, 3 y 4) -->
+    <div id="viewport-3d" class="viewport-3d" aria-hidden="true"></div>
+
+    <!-- Cap. 0: Inicio Wrapped + Desbloqueo de audio -->
     <section
-      id="scene-box1"
-      class="scene is-active"
+      id="ch-intro"
+      class="chapter is-active"
       aria-hidden="false"
-      aria-labelledby="box1-title"
+      aria-labelledby="intro-title"
     >
-      <header class="scene-header">
-        <p id="box1-subtitle" class="scene-subtitle">Envío real de parte de Gaspar</p>
-        <h1 id="box1-title" class="scene-title">¡Felices Reyes, Gabi!</h1>
-      </header>
-
-      <button
-        id="box1-btn"
-        class="gift-trigger"
-        type="button"
-        aria-label="Toca el regalo para abrirlo"
-      >
-        <div class="gift-box">
-          <div class="gift-lid" aria-hidden="true">
-            <div class="gift-bow">
-              <span class="gift-bow-left"></span>
-              <span class="gift-bow-right"></span>
-              <span class="gift-bow-knot"></span>
-            </div>
-          </div>
-          <div class="gift-body" aria-hidden="true">
-            <span class="gift-ribbon-v"></span>
-            <span class="gift-ribbon-h"></span>
-          </div>
-          <div class="gift-tag">
-            <span id="box1-tag-to" class="gift-tag-to">Para: Gabi</span>
-            <span id="box1-tag-from" class="gift-tag-from">De: Gaspar 👑</span>
-          </div>
-        </div>
-      </button>
-
-      <div id="box1-progress" class="tap-dots" role="status" aria-label="Progreso de apertura del regalo">
-        <span class="tap-dot" aria-hidden="true"></span>
-        <span class="tap-dot" aria-hidden="true"></span>
-        <span class="tap-dot" aria-hidden="true"></span>
+      <div class="intro-crest" aria-hidden="true">
+        <svg viewBox="0 0 88 88" width="84" height="84" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="intro-crown-grad" x1="16" y1="20" x2="72" y2="66" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#FFF2C2" />
+              <stop offset="48%" stop-color="#F5C85B" />
+              <stop offset="100%" stop-color="#C98A1C" />
+            </linearGradient>
+            <radialGradient id="intro-crown-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#F5C85B" stop-opacity="0.34" />
+              <stop offset="100%" stop-color="#F5C85B" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <circle cx="44" cy="44" r="42" fill="url(#intro-crown-glow)" />
+          <circle cx="44" cy="44" r="36" stroke="url(#intro-crown-grad)" stroke-opacity="0.28" stroke-width="1" />
+          <path
+            d="M21 57L25.5 32.5L36.5 43L44 26L51.5 43L62.5 32.5L67 57H21Z"
+            fill="url(#intro-crown-grad)"
+            fill-opacity="0.22"
+            stroke="url(#intro-crown-grad)"
+            stroke-width="2.4"
+            stroke-linejoin="round"
+          />
+          <circle cx="44" cy="23.5" r="2.8" fill="#FFF2C2" />
+          <circle cx="25" cy="30" r="2.3" fill="#F5C85B" />
+          <circle cx="63" cy="30" r="2.3" fill="#F5C85B" />
+          <path d="M23.5 62.5H64.5" stroke="url(#intro-crown-grad)" stroke-width="2.6" stroke-linecap="round" />
+        </svg>
       </div>
-      <p id="box1-hint" class="scene-hint" aria-live="polite">Toca el regalo para abrirlo (3 toques)</p>
+
+      <p id="intro-kicker" class="intro-kicker">EDICIÓN PRIVADA · REYES 2027</p>
+      <h1 id="intro-title" class="intro-title">Hola, Gabi.</h1>
+      <p id="intro-subtitle" class="intro-subtitle">Gaspar ha preparado tu resumen… y una misión secreta.</p>
+
+      <p class="sound-callout">🎧 Sube el volumen para vivirlo al 100 %</p>
+
+      <button id="btn-start" class="btn-primary btn-glow" type="button">✨ Empezar la misión</button>
     </section>
 
-    <!-- Escena 2: Segunda caja con dos precintos -->
+    <!-- Cap. 1: Tarjeta cinética estilo Wrapped -->
     <section
-      id="scene-box2"
-      class="scene"
+      id="ch-wrapped"
+      class="chapter"
+      aria-hidden="true"
+      aria-labelledby="wrapped-title"
+    >
+      <header class="chapter-header">
+        <p id="wrapped-kicker" class="wrapped-kicker">INFORME CONFIDENCIAL DE GASPAR</p>
+        <h2 id="wrapped-title" class="wrapped-title">Hemos analizado todo tu año...</h2>
+      </header>
+
+      <div class="wrapped-stats">
+        <div class="stat-card">
+          <span id="stat-days" class="stat-num">365</span>
+          <span class="stat-label">días esperando una noche así</span>
+        </div>
+        <div class="stat-card">
+          <span id="stat-score" class="stat-num">99%</span>
+          <span class="stat-label">de buen comportamiento (con trampa)</span>
+        </div>
+        <div class="stat-card">
+          <span id="stat-nights" class="stat-num">1</span>
+          <span class="stat-label">regalo guardado bajo llave</span>
+        </div>
+      </div>
+
+      <p id="wrapped-quote" class="wrapped-quote">Gaspar dice que ya toca abrir tu paquete… aunque no te lo va a poner tan fácil 😏</p>
+
+      <button id="btn-wrapped-next" class="btn-primary" type="button">🎁 Ir al paquete</button>
+    </section>
+
+    <!-- Cap. 2: HUD del juego 3D — Caja Real -->
+    <section
+      id="ch-box1"
+      class="chapter chapter-3d"
+      aria-hidden="true"
+      aria-labelledby="box1-title"
+    >
+      <div class="game-top">
+        <p id="box1-badge" class="twist-badge">NIVEL 1 · LA CAJA REAL</p>
+        <h2 id="box1-title" class="scene-title">Tu regalo de Reyes</h2>
+        <p id="box1-subtitle" class="scene-subtitle">Arrastra para girarla en 3D · Toca para abrir</p>
+      </div>
+
+      <div class="game-bottom">
+        <div id="box1-dots" class="tap-dots" role="status" aria-label="Progreso de apertura de la caja">
+          <span class="tap-dot" aria-hidden="true"></span>
+          <span class="tap-dot" aria-hidden="true"></span>
+          <span class="tap-dot" aria-hidden="true"></span>
+        </div>
+        <p id="box1-hint" class="scene-hint" aria-live="polite">Toca el lazo dorado para desatarlo</p>
+        <button id="btn-box1-action" class="btn-glass" type="button">🎀 Desatar / Abrir</button>
+      </div>
+    </section>
+
+    <!-- Cap. 3: HUD del juego 3D — Plot Twist #1 (Caja Espejada con 3 precintos) -->
+    <section
+      id="ch-box2"
+      class="chapter chapter-3d"
       aria-hidden="true"
       aria-labelledby="box2-title"
     >
-      <header class="scene-header">
+      <div class="game-top">
         <p id="box2-badge" class="twist-badge">PLOT TWIST #1</p>
-        <h2 id="box2-title" class="scene-title">Espera… ¡había otra caja dentro!</h2>
+        <h2 id="box2-title" class="scene-title">¡Había otra caja dentro!</h2>
         <p id="box2-msg" class="scene-subtitle">Gaspar dice que lo bueno se hace esperar 😏</p>
-      </header>
-
-      <div id="box2-wrap" class="inner-box">
-        <div class="inner-box-lid" aria-hidden="true"></div>
-        <div class="inner-box-body" aria-hidden="true">
-          <span class="inner-ribbon-v"></span>
-          <span class="inner-ribbon-h"></span>
-        </div>
-        <button
-          id="seal-left"
-          class="tape-seal tape-seal-left"
-          type="button"
-          aria-label="Romper precinto 1"
-        >PRECINTO 1</button>
-        <button
-          id="seal-right"
-          class="tape-seal tape-seal-right"
-          type="button"
-          aria-label="Romper precinto 2"
-        >PRECINTO 2</button>
       </div>
 
-      <p id="box2-hint" class="scene-hint" aria-live="polite">Toca los 2 precintos para romperlos</p>
+      <div class="game-bottom">
+        <p class="seal-counter">Precintos rotos: <strong id="box2-count">0 / 3</strong></p>
+        <p id="box2-hint" class="scene-hint" aria-live="polite">Gira el cubo 3D con el dedo y rompe los 3 precintos</p>
+        <button id="btn-box2-action" class="btn-glass" type="button">🔎 Ir al siguiente precinto</button>
+      </div>
     </section>
 
-    <!-- Escena 3: Sobre con sello de cera -->
+    <!-- Cap. 4: HUD del juego 3D — Plot Twist #2 (Sobre lacrado) -->
     <section
-      id="scene-envelope"
-      class="scene"
+      id="ch-envelope"
+      class="chapter chapter-3d"
       aria-hidden="true"
       aria-labelledby="env-title"
     >
-      <header class="scene-header">
+      <div class="game-top">
         <p id="env-badge" class="twist-badge">PLOT TWIST #2</p>
         <h2 id="env-title" class="scene-title">¿En serio? ¡Ahora un sobre!</h2>
-        <p id="env-msg" class="scene-subtitle">Tranquilo, dentro ya viene lo bueno...</p>
-      </header>
+        <p id="env-msg" class="scene-subtitle">Tranquilo Gabi, aquí ya viene lo gordo...</p>
+      </div>
 
-      <button
-        id="envelope-btn"
-        class="envelope"
-        type="button"
-        aria-label="Toca el sello de cera para romperlo y abrir el sobre"
-      >
-        <div class="envelope-back" aria-hidden="true"></div>
-        <div class="envelope-card-peek" aria-hidden="true">
-          <span class="peek-kicker">EDICIÓN REAL</span>
-          <span class="peek-title">RASCA Y GANA</span>
-        </div>
-        <div class="envelope-front" aria-hidden="true"></div>
-        <div class="envelope-flap" aria-hidden="true"></div>
-        <div class="wax-seal" aria-hidden="true">
-          <span id="wax-initial">G</span>
-        </div>
-      </button>
-
-      <p id="env-hint" class="scene-hint" aria-live="polite">Toca el sello de cera para romperlo</p>
+      <div class="game-bottom">
+        <p id="env-hint" class="scene-hint" aria-live="polite">Toca el sello de cera para romperlo</p>
+        <button id="btn-env-action" class="btn-glass" type="button">💌 Romper sello de cera</button>
+      </div>
     </section>
 
-    <!-- Escena 4: Rasca y Gana con doble cara 3D -->
+    <!-- Cap. 5: Rasca y Gana metálico 3D (Cara A troll + Cara B premio) -->
     <section
-      id="scene-scratch"
-      class="scene"
+      id="ch-scratch"
+      class="chapter"
       aria-hidden="true"
       aria-labelledby="scratch-title"
     >
-      <header class="scene-header">
-        <h2 id="scratch-title" class="scene-title">¡Un Rasca y Gana Real!</h2>
+      <header class="chapter-header">
+        <p id="scratch-badge" class="twist-badge">FASE FINAL · RASCA Y GANA</p>
+        <h2 id="scratch-title" class="scene-title">¡Ya casi lo tienes!</h2>
         <p id="scratch-instruction" class="scene-subtitle" aria-live="polite">Rasca la zona dorada con el dedo 👇</p>
       </header>
 
-      <div id="scratch-card" class="scratch-card">
-        <div class="scratch-card-inner">
-          <!-- Cara A (troll) -->
-          <div class="scratch-face scratch-front">
-            <div class="scratch-header">
-              <span id="front-kicker" class="scratch-kicker">EDICIÓN ESPECIAL REYES</span>
-              <span id="front-label" class="scratch-label">TU REGALO ES...</span>
-            </div>
+      <div class="scratch-stage">
+        <canvas id="scratch-sparkles" class="scratch-sparkles" aria-hidden="true"></canvas>
 
-            <div class="scratch-pad">
-              <div class="scratch-underneath scratch-troll">
-                <span id="troll-emoji" class="troll-emoji" aria-hidden="true">😂</span>
-                <strong id="troll-title" class="troll-title">¡UPS! Aquí no hay nada</strong>
-                <p id="troll-text" class="troll-text">Te la coló Gaspar… Prueba a darle la vuelta a la tarjeta 👀</p>
+        <div id="scratch-card" class="scratch-card">
+          <div class="scratch-card-inner">
+            <!-- Cara A (troll) -->
+            <div class="scratch-face scratch-front">
+              <div class="scratch-header">
+                <span id="front-kicker" class="scratch-kicker">EDICIÓN ESPECIAL REYES</span>
+                <span id="front-label" class="scratch-label">TU REGALO ES...</span>
               </div>
-              <canvas
-                id="scratch-front"
-                class="scratch-canvas"
-                aria-label="Zona de rasca y gana frontal"
-              ></canvas>
-            </div>
 
-            <div class="scratch-actions">
-              <button id="btn-flip" class="btn-primary is-hidden" type="button">🔄 Dar la vuelta a la tarjeta</button>
-            </div>
-          </div>
-
-          <!-- Cara B (premio real) -->
-          <div class="scratch-face scratch-back">
-            <div class="scratch-header">
-              <span id="back-kicker" class="scratch-kicker">CARA B · SECRETO</span>
-              <span id="back-label" class="scratch-label">AHORA SÍ, SIN TRAMPAS</span>
-            </div>
-
-            <div class="scratch-pad scratch-pad-back">
-              <div class="scratch-underneath scratch-win">
-                <span class="win-kicker">🦁 ¡LO ENCONTRASTE! ✨</span>
-                <strong class="win-artist">PAULO LONDRA · MADRID</strong>
+              <div class="scratch-pad">
+                <div class="scratch-underneath scratch-troll">
+                  <span id="troll-emoji" class="troll-emoji" aria-hidden="true">😂</span>
+                  <strong id="troll-title" class="troll-title">¡UPS! Aquí no hay nada</strong>
+                  <p id="troll-text" class="troll-text">Te la coló Gaspar… Prueba a darle la vuelta a la tarjeta 🔄</p>
+                </div>
+                <canvas
+                  id="scratch-front"
+                  class="scratch-canvas"
+                  aria-label="Zona de rasca frontal"
+                ></canvas>
               </div>
-              <canvas
-                id="scratch-back"
-                class="scratch-canvas"
-                aria-label="Zona de rasca y gana trasera"
-              ></canvas>
+
+              <div class="scratch-actions">
+                <button id="btn-flip" class="btn-primary is-hidden" type="button">🔄 Dar la vuelta a la tarjeta</button>
+              </div>
             </div>
 
-            <div class="scratch-actions">
-              <button id="btn-reveal-now" class="btn-primary is-hidden" type="button">🎟️ Abrir mi entrada VIP</button>
+            <!-- Cara B (premio real) -->
+            <div class="scratch-face scratch-back">
+              <div class="scratch-header">
+                <span id="back-kicker" class="scratch-kicker">CARA B · SECRETO</span>
+                <span id="back-label" class="scratch-label">AHORA SÍ, SIN TRAMPAS</span>
+              </div>
+
+              <div class="scratch-pad scratch-pad-back">
+                <div class="scratch-underneath scratch-win">
+                  <span class="win-kicker">☁️ ¡LO ENCONTRASTE! ✨</span>
+                  <strong class="win-artist">PAULO LONDRA · entre CIELOS</strong>
+                </div>
+                <canvas
+                  id="scratch-back"
+                  class="scratch-canvas"
+                  aria-label="Zona de rasca trasera"
+                ></canvas>
+              </div>
+
+              <div class="scratch-actions">
+                <button id="btn-reveal-now" class="btn-primary is-hidden" type="button">🎟️ Ver mi entrada VIP</button>
+              </div>
             </div>
           </div>
         </div>
@@ -225,66 +282,106 @@
       <p id="scratch-progress-text" class="scratch-status" aria-live="polite"></p>
     </section>
 
-    <!-- Escena 5: Entrada VIP y cuenta atrás -->
+    <!-- Cap. 6: Clímax — Entrada VIP entre CIELOS + Mini reproductor + Cuenta atrás -->
     <section
-      id="scene-ticket"
-      class="scene"
+      id="ch-ticket"
+      class="chapter"
       aria-hidden="true"
       aria-labelledby="ticket-greeting"
     >
-      <header class="scene-header">
+      <header class="chapter-header">
         <p id="ticket-kicker" class="ticket-kicker">✨ REGALO DE GASPAR DESBLOQUEADO ✨</p>
         <h2 id="ticket-greeting" class="ticket-greeting">¡Nos vamos de concierto, Gabi!</h2>
       </header>
 
-      <article id="vip-ticket" class="vip-ticket" aria-label="Entrada VIP para Paulo Londra en el Movistar Arena de Madrid">
+      <article id="vip-ticket" class="vip-ticket" aria-label="Entrada VIP para Paulo Londra entre CIELOS en el Movistar Arena de Madrid">
         <div class="ticket-holo" aria-hidden="true"></div>
 
-        <div class="ticket-top">
-          <span class="ticket-badge">PASS VIP · LEONES CON FLOW</span>
-          <span class="ticket-crest" aria-hidden="true">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M4 17L5.6 7.8L9.8 12L12 6.2L14.2 12L18.4 7.8L20 17H4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="currentColor" fill-opacity="0.22" />
-              <path d="M5 19.5H19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            </svg>
-          </span>
-        </div>
+        <div class="ticket-hero">
+          <img
+            src="assets/entre-cielos.jpg"
+            alt="Portada oficial del álbum entre CIELOS de Paulo Londra"
+            class="ticket-cover"
+            decoding="async"
+          />
+          <div class="ticket-hero-overlay">
+            <div class="ticket-hero-top">
+              <span class="ticket-badge">entre CIELOS TOUR · VIP PASS</span>
+              <span class="ticket-crest" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path d="M4 17L5.6 7.8L9.8 12L12 6.2L14.2 12L18.4 7.8L20 17H4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="currentColor" fill-opacity="0.22" />
+                  <path d="M5 19.5H19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                </svg>
+              </span>
+            </div>
 
-        <div class="ticket-main">
-          <h3 class="ticket-artist">PAULO LONDRA</h3>
-          <p class="ticket-tour">EN DIRECTO · MADRID</p>
-        </div>
-
-        <div class="ticket-grid">
-          <div class="ticket-meta">
-            <span class="ticket-meta-label">Fecha</span>
-            <span class="ticket-meta-value">21 MAR 2027</span>
-          </div>
-          <div class="ticket-meta">
-            <span class="ticket-meta-label">Hora</span>
-            <span class="ticket-meta-value">20:30 H</span>
-          </div>
-          <div class="ticket-meta">
-            <span class="ticket-meta-label">Recinto</span>
-            <span class="ticket-meta-value">Movistar Arena</span>
-          </div>
-          <div class="ticket-meta">
-            <span class="ticket-meta-label">Titular</span>
-            <span id="ticket-holder" class="ticket-meta-value">GABI</span>
+            <div class="ticket-hero-bottom">
+              <h3 class="ticket-artist">PAULO LONDRA</h3>
+              <p class="ticket-album">entre CIELOS · EN DIRECTO MADRID</p>
+            </div>
           </div>
         </div>
 
-        <div class="ticket-divider" aria-hidden="true"></div>
+        <div class="ticket-body">
+          <div class="ticket-grid">
+            <div class="ticket-meta">
+              <span class="ticket-meta-label">Fecha</span>
+              <span class="ticket-meta-value">DOM 21 MAR 2027</span>
+            </div>
+            <div class="ticket-meta">
+              <span class="ticket-meta-label">Hora</span>
+              <span class="ticket-meta-value">20:30 H</span>
+            </div>
+            <div class="ticket-meta">
+              <span class="ticket-meta-label">Recinto</span>
+              <span class="ticket-meta-value">Movistar Arena</span>
+            </div>
+            <div class="ticket-meta">
+              <span class="ticket-meta-label">Titular</span>
+              <span id="ticket-holder" class="ticket-meta-value">GABI</span>
+            </div>
+          </div>
 
-        <div class="ticket-qr-lock">
-          <span>🔒 El QR oficial se desbloquea 3 días antes en la ticketera — ¡Tu sitio ya está asegurado!</span>
+          <div class="ticket-player is-playing">
+            <div class="player-row">
+              <button
+                id="btn-play-toggle"
+                class="player-play"
+                type="button"
+                aria-label="Reproducir o pausar canción"
+              >⏸</button>
+
+              <div class="player-meta">
+                <strong id="player-track-title" class="player-title">angelical</strong>
+                <span class="player-sub">Paulo Londra · entre CIELOS</span>
+              </div>
+
+              <div class="player-eq" aria-hidden="true">
+                <span class="eq-bar"></span>
+                <span class="eq-bar"></span>
+                <span class="eq-bar"></span>
+                <span class="eq-bar"></span>
+              </div>
+            </div>
+
+            <div class="player-pills" role="group" aria-label="Seleccionar canción">
+              <button class="track-pill is-active" type="button" data-track="angelical">angelical</button>
+              <button class="track-pill" type="button" data-track="highlights">hIGhLIGhTS</button>
+              <button class="track-pill" type="button" data-track="ciudad">me asfixia LA CIUDAD</button>
+            </div>
+          </div>
+
+          <div class="ticket-divider" aria-hidden="true"></div>
+
+          <div class="ticket-qr-lock">
+            <span>🔒 El QR oficial se desbloquea 3 días antes en la ticketera — ¡Tu sitio ya está asegurado!</span>
+          </div>
+
+          <p id="ticket-dedication" class="ticket-dedication"></p>
         </div>
-
-        <p id="ticket-dedication" class="ticket-dedication">Gaspar sabía exactamente lo que querías. ¡Prepárate para darlo todo en Madrid!</p>
       </article>
 
       <section class="countdown-card" aria-label="Cuenta atrás para el concierto">
-        <h3 class="countdown-title">Cuenta atrás para el concierto</h3>
         <div class="countdown-grid">
           <div class="cd-box">
             <span id="cd-days" class="cd-value">--</span>
@@ -303,12 +400,12 @@
             <span class="cd-label">Seg</span>
           </div>
         </div>
-        <p id="cd-note" class="countdown-note">21 de marzo de 2027 · 20:30 h · Movistar Arena</p>
+        <p id="cd-note" class="countdown-note">Domingo 21 de marzo de 2027 · 20:30 h · Movistar Arena</p>
       </section>
 
       <div class="ticket-actions">
         <button id="btn-calendar" class="btn-primary" type="button">📅 Añadir al calendario</button>
-        <button id="btn-replay" class="btn-secondary" type="button">🎁 Repetir el vacile</button>
+        <button id="btn-replay" class="btn-secondary" type="button">🎁 Repetir aventura</button>
       </div>
     </section>
   </main>
