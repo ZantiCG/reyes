@@ -16,10 +16,9 @@ const PROFILES = {
     trackTitle: 'me asfixia LA CIUDAD',
     introTitle: 'Regalo para Gabriel',
     introSubtitle: 'SS. MM. los Reyes Magos de Oriente',
-    introKingNote: 'Firmado personalmente por Gaspar',
-    behaviorSubtitle: 'Consultando el libro real de Gaspar...',
-    behaviorVerdict: '92% — Aprobado con nota. Casi perfecto; Gaspar autoriza la entrega.',
-    dedication: 'Gaspar sabía exactamente lo que querías. Nos vamos entre CIELOS al Movistar Arena.',
+    behaviorSubtitle: 'Consultando los archivos reales de Oriente...',
+    behaviorVerdict: '92% — Aprobado con nota. Sus Majestades autorizan la entrega.',
+    dedication: 'Sabíamos exactamente lo que querías. Prepárate para vivir entre CIELOS en el Movistar Arena.',
   },
   ga: {
     key: 'ga',
@@ -32,10 +31,9 @@ const PROFILES = {
     trackTitle: 'hIGhLIGhTS',
     introTitle: 'Regalo para Gabriela',
     introSubtitle: 'SS. MM. los Reyes Magos de Oriente',
-    introKingNote: 'Firmado personalmente por Gaspar',
-    behaviorSubtitle: 'Consultando el libro real de Gaspar...',
-    behaviorVerdict: '92% — Aprobado con nota. Gaspar tiene algo muy especial guardado para ti.',
-    dedication: 'Gaspar ha reservado tu sitio para vivir entre CIELOS en directo en Madrid.',
+    behaviorSubtitle: 'Consultando los archivos reales de Oriente...',
+    behaviorVerdict: '92% — Aprobado con nota. Sus Majestades autorizan la entrega.',
+    dedication: 'Tu sitio está reservado para vivir entre CIELOS en directo en Madrid.',
   },
   s: {
     key: 's',
@@ -48,10 +46,9 @@ const PROFILES = {
     trackTitle: 'angelical',
     introTitle: 'Regalo para Santiago',
     introSubtitle: 'SS. MM. los Reyes Magos de Oriente',
-    introKingNote: 'Firmado personalmente por Melchor',
-    behaviorSubtitle: 'Consultando el libro real de Melchor...',
-    behaviorVerdict: '92% — Aprobado con nota. Melchor lo tiene clarísimo este año.',
-    dedication: 'Melchor lo tenía clarísimo: esta noche entre CIELOS en Madrid no te la podías perder.',
+    behaviorSubtitle: 'Consultando los archivos reales de Oriente...',
+    behaviorVerdict: '92% — Aprobado con nota. Sus Majestades autorizan la entrega.',
+    dedication: 'Esta noche entre CIELOS en Madrid no te la podías perder. Nos vemos allí.',
   },
 };
 
@@ -83,7 +80,10 @@ const COUNTDOWN_NOTE = 'Domingo 21 de marzo de 2027 · 20:30 h · Movistar Arena
 const COUNTDOWN_DONE_NOTE = 'Hoy es el gran día. Nos vemos en el Movistar Arena.';
 const CONCERT_TARGET_MS = new Date('2027-03-21T20:30:00+01:00').getTime();
 const BEHAVIOR_TARGET_PCT = 92;
-const BEHAVIOR_DURATION_MS = 1900;
+const BEHAVIOR_DURATION_MS = 2200;
+const BEHAVIOR_REVEAL_DELAY_MS = 1300;
+const BEHAVIOR_BAR_DELAY_MS = 1850;
+const FONT_WAIT_MS = 600;
 const HUD_FADE_MS = 180;
 
 /* =========================================================================
@@ -143,6 +143,8 @@ const dom = {
   introTitle: $('intro-title'),
   introSubtitle: $('intro-subtitle'),
   introKingNote: $('intro-king-note'),
+  chBehavior: $('ch-behavior'),
+  ticketSignature: $('ticket-signature'),
   btnStart: $('btn-start'),
 
   // Cap 1 — Behavior Meter (0% -> 92%)
@@ -244,6 +246,7 @@ const state = {
   webglFailed: false,
   transitionToken: 0,
   behaviorAnimId: 0,
+  behaviorTimers: [],
   countdownTimerId: 0,
   hudFadeTimerId: 0,
   currentPhase: null,
@@ -273,12 +276,13 @@ function applyProfile() {
 
   setText(dom.introTitle, profile.introTitle);
   setText(dom.introSubtitle, profile.introSubtitle);
-  setText(dom.introKingNote, profile.introKingNote);
+  if (dom.introKingNote) setText(dom.introKingNote, profile.introKingNote || '');
   setText(dom.behaviorSubtitle, profile.behaviorSubtitle);
   setText(dom.behaviorVerdict, profile.behaviorVerdict);
 
-  setText(dom.ticketKicker, `REGALO DE ${profile.king.toUpperCase()} DESBLOQUEADO`);
-  setText(dom.ticketGreeting, `Nos vamos de concierto, ${profile.fullName}`);
+  setText(dom.ticketKicker, 'REGALO DE LOS REYES MAGOS DESBLOQUEADO');
+  if (dom.ticketSignature) setText(dom.ticketSignature, profile.king);
+  setText(dom.ticketGreeting, `Te vas de concierto, ${profile.fullName}`);
   setText(dom.ticketHolder, profile.holder);
   setText(dom.ticketDedication, profile.dedication);
   setText(dom.playerTrackTitle, profile.trackTitle || findTrack(profile.trackId).title);
@@ -324,6 +328,10 @@ function goToChapter(index) {
 
   updateViewport3DVisibility(target);
 
+  if (target !== 1) {
+    cancelBehaviorAnimation();
+  }
+
   if (target === 3) {
     startCountdown();
   } else {
@@ -344,34 +352,37 @@ function goToChapter(index) {
 }
 
 /* =========================================================================
- * 8. Cap. 1 — Animated 0% -> 92% Behavior Bar
+ * 8. Cap. 1 — Choreographed Behavior Bar: question -> slide up -> 0% -> 92%
  * ========================================================================= */
 function cancelBehaviorAnimation() {
   if (state.behaviorAnimId) {
     cancelAnimationFrame(state.behaviorAnimId);
     state.behaviorAnimId = 0;
   }
+  state.behaviorTimers.forEach((id) => clearTimeout(id));
+  state.behaviorTimers = [];
 }
 
 function setBehaviorBarValue(pct) {
-  const clamped = clamp(pct, 0, 100);
-  const display = Math.round(clamped);
-  setText(dom.behaviorPct, String(display));
+  const value = clamp(pct, 0, 100);
+  const rounded = Math.round(value);
   if (dom.meterFill) {
-    dom.meterFill.style.width = `${clamped.toFixed(2)}%`;
+    dom.meterFill.style.width = `${value.toFixed(2)}%`;
   }
+  setText(dom.behaviorPct, String(rounded));
   if (dom.behaviorBar) {
-    dom.behaviorBar.setAttribute('aria-valuenow', String(display));
+    dom.behaviorBar.setAttribute('aria-valuenow', String(rounded));
   }
 }
 
 function resetBehaviorBar() {
   cancelBehaviorAnimation();
-  setBehaviorBarValue(0);
-  dom.behaviorBar?.classList.remove('is-complete');
-  dom.meterFill?.classList.remove('is-complete');
+  dom.chBehavior?.classList.remove('is-revealed');
   dom.behaviorVerdict?.classList.add('is-hidden');
   dom.btnBehaviorNext?.classList.add('is-hidden');
+  dom.behaviorBar?.classList.remove('is-complete');
+  dom.meterFill?.classList.remove('is-complete');
+  setBehaviorBarValue(0);
 }
 
 function revealBehaviorVerdict() {
@@ -382,62 +393,85 @@ function revealBehaviorVerdict() {
   dom.btnBehaviorNext?.classList.remove('is-hidden');
 }
 
-// Smooth ease-out curve with gentle suspense slowing down between 84% and 92%
+// Suspenseful ease-out: fast-ish up to ~75%, then slows through 85% -> 92%
 function behaviorEase(t) {
-  const split = 0.62;
-  const knee = 84;
+  const split = 0.55;
+  const knee = 75;
   if (t <= split) {
     const u = t / split;
-    return knee * (1 - Math.pow(1 - u, 3));
+    return knee * (1 - Math.pow(1 - u, 2));
   }
   const u = (t - split) / (1 - split);
-  const easedTail = 1 - Math.pow(1 - u, 2.8);
+  const easedTail = 1 - Math.pow(1 - u, 2.6);
   return knee + (BEHAVIOR_TARGET_PCT - knee) * easedTail;
 }
 
-function startBehaviorChapter() {
+function runBehaviorAnimation() {
+  // 1-2. Cancel previous timers / rAF and reset visuals immediately
   resetBehaviorBar();
-  goToChapter(1);
   const myToken = state.transitionToken;
+  const isCurrent = () => state.transitionToken === myToken && state.chapter === 1;
 
   if (prefersReducedMotion()) {
+    dom.chBehavior?.classList.add('is-revealed');
     revealBehaviorVerdict();
     return;
   }
 
-  const tickMilestones = new Set([25, 50, 75, 86, 89, 91]);
-  const playedTicks = new Set();
-  const startTime = performance.now();
+  // Phase A (0 - 1300ms): only the centered question is visible.
+  // Phase B: question glides up, meter card fades in.
+  state.behaviorTimers.push(
+    window.setTimeout(() => {
+      if (!isCurrent()) return;
+      dom.chBehavior?.classList.add('is-revealed');
+    }, BEHAVIOR_REVEAL_DELAY_MS)
+  );
 
-  const tick = (now) => {
-    if (state.transitionToken !== myToken || state.chapter !== 1) {
-      state.behaviorAnimId = 0;
-      return;
-    }
+  // Phase C: bar fills 0 -> 92 with suspenseful easing and soft ticks
+  state.behaviorTimers.push(
+    window.setTimeout(() => {
+      if (!isCurrent()) return;
+      const tickMilestones = new Set([20, 40, 60, 75, 84, 89, 91]);
+      const playedTicks = new Set();
+      const startTime = performance.now();
 
-    const elapsed = now - startTime;
-    const progress = clamp(elapsed / BEHAVIOR_DURATION_MS, 0, 1);
-    const value = progress >= 1 ? BEHAVIOR_TARGET_PCT : behaviorEase(progress);
-    const rounded = Math.round(value);
+      const tick = (now) => {
+        if (!isCurrent()) {
+          state.behaviorAnimId = 0;
+          return;
+        }
+        const progress = clamp((now - startTime) / BEHAVIOR_DURATION_MS, 0, 1);
+        const value = progress >= 1 ? BEHAVIOR_TARGET_PCT : behaviorEase(progress);
+        setBehaviorBarValue(value);
 
-    setBehaviorBarValue(value);
+        const rounded = Math.round(value);
+        tickMilestones.forEach((m) => {
+          if (rounded >= m && !playedTicks.has(m)) {
+            playedTicks.add(m);
+            sound.playSfx('tap');
+          }
+        });
 
-    if (tickMilestones.has(rounded) && !playedTicks.has(rounded)) {
-      playedTicks.add(rounded);
-      sound.playSfx('tap');
-    }
+        if (progress < 1) {
+          state.behaviorAnimId = requestAnimationFrame(tick);
+        } else {
+          // Phase D: lock 92, chime, vibrate, reveal verdict + next button
+          state.behaviorAnimId = 0;
+          setBehaviorBarValue(BEHAVIOR_TARGET_PCT);
+          sound.playSfx('wrapped');
+          vibrate([18, 28, 28]);
+          revealBehaviorVerdict();
+        }
+      };
 
-    if (progress < 1) {
       state.behaviorAnimId = requestAnimationFrame(tick);
-    } else {
-      state.behaviorAnimId = 0;
-      sound.playSfx('ribbon');
-      vibrate([18, 28, 28]);
-      revealBehaviorVerdict();
-    }
-  };
+    }, BEHAVIOR_BAR_DELAY_MS)
+  );
+}
 
-  state.behaviorAnimId = requestAnimationFrame(tick);
+function startBehaviorChapter() {
+  goToChapter(1);
+  runBehaviorAnimation();
 }
 
 /* =========================================================================
@@ -580,11 +614,29 @@ function handlePhaseChange(phase, myToken) {
   }
 }
 
-function start3DSequence() {
+function waitForFonts(timeoutMs = FONT_WAIT_MS) {
+  try {
+    const ready = document.fonts?.ready;
+    if (!ready || typeof ready.then !== 'function') {
+      return Promise.resolve();
+    }
+    return Promise.race([
+      ready.catch(() => {}),
+      new Promise((resolve) => window.setTimeout(resolve, timeoutMs)),
+    ]);
+  } catch {
+    return Promise.resolve();
+  }
+}
+
+async function start3DSequence() {
   resetImmersiveHud();
   goToChapter(2);
   const myToken = state.transitionToken;
   let completed = false;
+
+  await waitForFonts(FONT_WAIT_MS);
+  if (state.transitionToken !== myToken || state.chapter !== 2) return;
 
   const callbacks = {
     onPhaseChange(phase) {

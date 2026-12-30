@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SS. MM. los Reyes Magos - Paulo Londra "entre CIELOS" VIP Experience (v4.0)
+   SS. MM. los Reyes Magos - Paulo Londra "entre CIELOS" VIP Experience (v5.0)
    Luxury editorial stylesheet: Cormorant Garamond + Outfit + Plus Jakarta Sans
    Ultra-immersive minimal 3D overlay & single-track VIP ticket
    ========================================================================== */
@@ -46,6 +46,7 @@
   --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
   --font-display: "Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-script: 'Great Vibes', 'Cormorant Garamond', Georgia, serif;
 
   /* Layout & Motion */
   --stage-max: 440px;
@@ -323,12 +324,12 @@ body.mode-cielos .bg-cosmos::after {
 
 .sound-toggle {
   position: fixed;
-  top: calc(16px + env(safe-area-inset-top));
-  right: max(16px, calc((100vw - 440px) / 2 + 16px));
+  top: calc(12px + env(safe-area-inset-top));
+  right: 12px;
   z-index: 50;
   pointer-events: auto;
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -346,6 +347,15 @@ body.mode-cielos .bg-cosmos::after {
     background 0.3s ease,
     color 0.3s ease,
     opacity 0.25s ease;
+}
+
+@media (min-width: 560px) {
+  .sound-toggle {
+    top: 18px;
+    right: 22px;
+    width: 42px;
+    height: 42px;
+  }
 }
 
 body.mode-cielos .sound-toggle {
@@ -694,8 +704,13 @@ body.mode-cielos #ticket-kicker {
   border: 1px solid rgba(245, 200, 91, 0.52);
   box-shadow:
     0 0 46px rgba(245, 200, 91, 0.32),
-    inset 0 1px 0 rgba(255, 255, 255, 0.36);
-  animation: crestFloat 4.2s ease-in-out infinite;
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 0 0 5px rgba(7, 11, 26, 0.32),
+    inset 0 0 0 6px rgba(245, 200, 91, 0.16);
+  filter: drop-shadow(0 0 18px rgba(245, 200, 91, 0.35));
+  animation:
+    crestFloat 4.2s ease-in-out infinite,
+    crestBreathe 3.6s ease-in-out infinite;
 }
 
 .intro-crest::before {
@@ -708,9 +723,14 @@ body.mode-cielos #ticket-kicker {
 }
 
 .intro-crest svg {
-  width: 56px;
-  height: 56px;
-  filter: drop-shadow(0 4px 12px rgba(245, 200, 91, 0.45));
+  width: 68px;
+  height: 68px;
+  filter: drop-shadow(0 3px 10px rgba(245, 200, 91, 0.5));
+}
+
+@keyframes crestBreathe {
+  0%, 100% { filter: drop-shadow(0 0 14px rgba(245, 200, 91, 0.28)); }
+  50% { filter: drop-shadow(0 0 26px rgba(255, 227, 148, 0.58)); }
 }
 
 @keyframes crestFloat {
@@ -859,10 +879,63 @@ body.mode-cielos #ticket-kicker {
    ========================================================================== */
 
 #ch-behavior {
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
   justify-content: center;
+  align-items: center;
   gap: 18px;
-  padding-top: calc(56px + env(safe-area-inset-top));
+  padding-top: calc(36px + env(safe-area-inset-top));
   padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+
+/* Choreography state 1: question sits centered, subtitle faded, body hidden */
+#behavior-header,
+.behavior-header {
+  transform: translateY(105px);
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+#behavior-subtitle {
+  opacity: 0;
+  margin-top: 10px;
+  padding: 0 12px;
+  transition: opacity 0.5s ease;
+}
+
+#behavior-body,
+.behavior-body {
+  width: 100%;
+  max-width: 382px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  opacity: 0;
+  transform: translateY(28px);
+  pointer-events: none;
+  transition:
+    opacity 0.65s ease,
+    transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Choreography state 2: question glides up, subtitle fades in, body reveals */
+#ch-behavior.is-revealed #behavior-header,
+#ch-behavior.is-revealed .behavior-header {
+  transform: translateY(0);
+}
+
+#ch-behavior.is-revealed #behavior-subtitle {
+  opacity: 1;
+}
+
+#ch-behavior.is-revealed #behavior-body,
+#ch-behavior.is-revealed .behavior-body {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
 }
 
 #behavior-title {
@@ -933,8 +1006,12 @@ body.mode-cielos #ticket-kicker {
 
 .meter-track {
   position: relative;
+  display: block;
+  flex: 0 0 18px;
   width: 100%;
+  min-width: 100%;
   height: 18px;
+  min-height: 18px;
   border-radius: 999px;
   background: rgba(5, 8, 22, 0.88);
   border: 1px solid rgba(245, 200, 91, 0.36);
@@ -944,33 +1021,34 @@ body.mode-cielos #ticket-kicker {
   overflow: hidden;
 }
 
+/* Width is driven every frame by JS (requestAnimationFrame): NO css width transition */
 #meter-fill,
 .meter-fill {
   position: relative;
-  width: 0%;
+  display: block;
   height: 100%;
+  width: 0%;
+  min-width: 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, #b87812 0%, var(--gold-deep) 36%, var(--gold) 72%, var(--gold-bright) 100%);
-  box-shadow:
-    0 0 18px rgba(245, 200, 91, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  transition: width 0.08s linear;
-  will-change: width;
-  overflow: hidden;
+  background: linear-gradient(90deg, #b87e16 0%, #e5b343 55%, #fff0b8 100%);
+  box-shadow: 0 0 18px rgba(245, 200, 91, 0.55);
 }
 
-/* Animated light sweep across the golden fill */
+/* Animated light sweep across the golden fill (background-position, stays clipped to the fill) */
 .meter-fill::before {
   content: "";
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   background: linear-gradient(
     105deg,
     transparent 20%,
-    rgba(255, 255, 255, 0.45) 50%,
+    rgba(255, 255, 255, 0.5) 50%,
     transparent 80%
   );
-  transform: translateX(-100%);
+  background-size: 220% 100%;
+  background-position: 130% 0;
+  background-repeat: no-repeat;
   animation: meterSweep 2.1s ease-in-out infinite;
 }
 
@@ -979,7 +1057,7 @@ body.mode-cielos #ticket-kicker {
   content: "";
   position: absolute;
   top: 50%;
-  right: -2px;
+  right: 1px;
   width: 14px;
   height: 14px;
   border-radius: 50%;
@@ -989,8 +1067,8 @@ body.mode-cielos #ticket-kicker {
 }
 
 @keyframes meterSweep {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(160%); }
+  0% { background-position: 130% 0; }
+  100% { background-position: -30% 0; }
 }
 
 .meter-scale {
@@ -1191,22 +1269,28 @@ body.mode-cielos #ticket-kicker {
 
 #ch-ticket {
   justify-content: center;
-  gap: 11px;
-  padding-top: calc(24px + env(safe-area-inset-top));
-  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  gap: 8px;
+  padding-top: calc(18px + env(safe-area-inset-top));
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
   overflow: hidden;
 }
 
 #ch-ticket .chapter-header {
-  gap: 6px;
+  gap: 5px;
   max-width: 100%;
-  padding: 0 28px;
+  padding: 0 42px;
+}
+
+@media (min-width: 560px) {
+  #ch-ticket .chapter-header {
+    padding: 0 12px;
+  }
 }
 
 #ch-ticket #ticket-kicker {
-  padding: 5px 12px;
-  font-size: clamp(0.56rem, 2.35vw, 0.66rem);
-  letter-spacing: 0.13em;
+  padding: 4px 10px;
+  font-size: clamp(0.49rem, 2.0vw, 0.61rem);
+  letter-spacing: 0.08em;
   white-space: nowrap;
 }
 
@@ -1214,12 +1298,24 @@ body.mode-cielos #ticket-kicker {
   margin: 0;
   font-family: var(--font-serif);
   font-weight: 700;
-  font-size: clamp(1.7rem, 7vw, 2.2rem);
+  font-size: clamp(1.58rem, 6.4vw, 2.08rem);
   line-height: 1.08;
   letter-spacing: 0em;
   text-wrap: balance;
   color: #ffffff;
   text-shadow: 0 6px 24px rgba(5, 22, 62, 0.72);
+}
+
+/* Calligraphic ticket signature (Great Vibes script) */
+.ticket-signature {
+  display: block;
+  margin-top: 0;
+  font-family: var(--font-script);
+  font-size: 1.32rem;
+  line-height: 1.08;
+  color: #F5C85B;
+  text-align: right;
+  padding-right: 6px;
 }
 
 /* Collectible Holographic VIP Pass */
@@ -1281,12 +1377,12 @@ body.mode-cielos #ticket-kicker {
 .ticket-hero {
   position: relative;
   width: 100%;
-  height: 158px;
+  height: 136px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 12px 15px 11px;
+  padding: 11px 14px 10px;
   background: linear-gradient(135deg, #1a65c2 0%, #0d2b63 100%);
 }
 
@@ -1410,17 +1506,17 @@ body.mode-cielos #ticket-kicker {
 .ticket-body {
   position: relative;
   z-index: 3;
-  padding: 13px 15px 14px;
+  padding: 10px 14px 10px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 7px;
 }
 
 /* 2x2 Metadata Grid */
 .ticket-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px 14px;
+  gap: 7px 14px;
 }
 
 .ticket-meta {
@@ -1461,7 +1557,7 @@ body.mode-cielos #ticket-kicker {
   align-items: center;
   gap: 11px;
   width: 100%;
-  padding: 10px 13px;
+  padding: 8px 12px;
   border-radius: 15px;
   background: linear-gradient(135deg, rgba(20, 56, 124, 0.44) 0%, rgba(10, 28, 72, 0.56) 100%);
   border: 1px solid rgba(114, 196, 255, 0.3);
@@ -1604,7 +1700,7 @@ body.mode-cielos #ticket-kicker {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 8px 11px;
+  padding: 7px 10px;
   border-radius: 11px;
   font-family: var(--font-body);
   font-size: 0.72rem;
@@ -1633,7 +1729,7 @@ body.mode-cielos #ticket-kicker {
 /* Compact 4-Column Countdown Bar */
 .countdown-card {
   width: 100%;
-  padding: 9px 12px 8px;
+  padding: 7px 11px 6px;
   border-radius: var(--radius-md);
   background: rgba(8, 24, 62, 0.62);
   border: 1px solid rgba(114, 196, 255, 0.28);
@@ -1642,7 +1738,7 @@ body.mode-cielos #ticket-kicker {
   -webkit-backdrop-filter: blur(14px);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .countdown-grid {
@@ -1656,7 +1752,7 @@ body.mode-cielos #ticket-kicker {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 6px 4px;
+  padding: 5px 4px;
   border-radius: 10px;
   background: rgba(6, 18, 46, 0.62);
   border: 1px solid rgba(114, 196, 255, 0.22);
@@ -1696,14 +1792,14 @@ body.mode-cielos #ticket-kicker {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .ticket-actions .btn-primary,
 .ticket-actions .btn-secondary {
-  min-height: 45px;
-  padding: 10px 16px;
-  font-size: 0.9rem;
+  min-height: 42px;
+  padding: 8px 16px;
+  font-size: 0.88rem;
   border-radius: 13px;
 }
 
@@ -1726,12 +1822,12 @@ body.mode-cielos #ticket-kicker {
   }
 
   .ticket-hero {
-    height: 142px;
+    height: 124px;
   }
 
   .ticket-body {
-    padding: 11px 13px 12px;
-    gap: 9px;
+    padding: 9px 12px 9px;
+    gap: 6px;
   }
 
   .ticket-divider::before {
@@ -1757,8 +1853,8 @@ body.mode-cielos #ticket-kicker {
   }
 
   .intro-crest {
-    width: 74px;
-    height: 74px;
+    width: 80px;
+    height: 80px;
     margin-bottom: 2px;
   }
 
@@ -1767,8 +1863,8 @@ body.mode-cielos #ticket-kicker {
   }
 
   .intro-crest svg {
-    width: 44px;
-    height: 44px;
+    width: 56px;
+    height: 56px;
   }
 
   #intro-title,
@@ -1791,8 +1887,23 @@ body.mode-cielos #ticket-kicker {
 
   #ch-behavior {
     gap: 12px;
-    padding-top: calc(22px + env(safe-area-inset-top));
-    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+    padding-top: calc(18px + env(safe-area-inset-top));
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+
+  #behavior-header,
+  .behavior-header {
+    transform: translateY(90px);
+  }
+
+  #behavior-body,
+  .behavior-body {
+    gap: 12px;
+  }
+
+  .ticket-signature {
+    font-size: 1.18rem;
+    margin-top: 0;
   }
 
   #behavior-title {
@@ -1820,9 +1931,9 @@ body.mode-cielos #ticket-kicker {
   }
 
   #ch-ticket {
-    gap: 7px;
-    padding-top: calc(14px + env(safe-area-inset-top));
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    gap: 5px;
+    padding-top: calc(12px + env(safe-area-inset-top));
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
   }
 
   #ch-ticket .chapter-header {
@@ -1830,44 +1941,45 @@ body.mode-cielos #ticket-kicker {
   }
 
   #ticket-greeting {
-    font-size: clamp(1.42rem, 4.2vw, 1.75rem);
+    font-size: clamp(1.36rem, 3.9vw, 1.66rem);
   }
 
   .ticket-hero {
-    height: 112px;
-    padding: 9px 13px 8px;
+    height: 100px;
+    padding: 8px 13px 7px;
   }
 
   .ticket-artist {
-    font-size: 1.48rem;
+    font-size: 1.42rem;
   }
 
   .ticket-body {
-    padding: 9px 13px 10px;
-    gap: 7px;
+    padding: 8px 13px 8px;
+    gap: 5px;
   }
 
   .ticket-grid {
-    gap: 5px 12px;
+    gap: 4px 12px;
   }
 
   .ticket-player {
-    padding: 7px 11px;
+    padding: 6px 11px;
   }
 
   .player-play {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
   }
 
   .ticket-qr-lock {
-    padding: 6px 9px;
-    font-size: 0.68rem;
+    padding: 5px 9px;
+    font-size: 0.66rem;
   }
 
   #ticket-dedication,
   .ticket-dedication {
-    font-size: 0.72rem;
+    font-size: 0.69rem;
+    line-height: 1.3;
   }
 
   .ticket-divider::before {
@@ -1879,27 +1991,27 @@ body.mode-cielos #ticket-kicker {
   }
 
   .countdown-card {
-    padding: 6px 10px;
-    gap: 4px;
+    padding: 5px 10px;
+    gap: 3px;
   }
 
   .cd-box {
-    padding: 4px 4px;
+    padding: 3px 4px;
   }
 
   .cd-value {
-    font-size: 1.08rem;
+    font-size: 1.02rem;
   }
 
   .ticket-actions {
-    gap: 6px;
+    gap: 5px;
   }
 
   .ticket-actions .btn-primary,
   .ticket-actions .btn-secondary {
-    min-height: 40px;
-    padding: 8px 14px;
-    font-size: 0.86rem;
+    min-height: 36px;
+    padding: 6px 14px;
+    font-size: 0.84rem;
   }
 }
 

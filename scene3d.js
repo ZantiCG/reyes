@@ -17,6 +17,8 @@ const SCRATCH_CARD_DEPTH = 0.092;
 
 const FONT_DISPLAY = '"Outfit", "Plus Jakarta Sans", system-ui, sans-serif';
 const FONT_BODY = '"Plus Jakarta Sans", "Outfit", system-ui, sans-serif';
+const FONT_SERIF = '"Cormorant Garamond", Georgia, "Times New Roman", serif';
+const FONT_SIGNATURE = '"Great Vibes", "Cormorant Garamond", cursive';
 
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
@@ -143,6 +145,346 @@ function drawFourPointStar(ctx, x, y, r, color) {
   ctx.restore();
 }
 
+function drawEightPointStar(ctx, x, y, outerR, innerR, color, accentColor = null) {
+  ctx.save();
+  ctx.translate(x, y);
+  // Secondary diagonal rays
+  ctx.fillStyle = accentColor || color;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4 + Math.PI / 8;
+    const rr = i % 2 === 0 ? outerR * 0.72 : innerR * 0.9;
+    const px = Math.cos(a) * rr;
+    const py = Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Primary cardinal 4-point star
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4 - Math.PI / 2;
+    const rr = i % 2 === 0 ? outerR : innerR;
+    const px = Math.cos(a) * rr;
+    const py = Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  // Tiny center diamond glint
+  ctx.fillStyle = 'rgba(255, 252, 235, 0.85)';
+  ctx.beginPath();
+  ctx.arc(0, 0, Math.max(1.8, innerR * 0.48), 0, TWO_PI);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawFiligreeCorner(ctx, x, y, sx, sy, color, subtleColor) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sx, sy);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.1;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Outer curled bracket along X and Y
+  ctx.beginPath();
+  ctx.moveTo(0, 52);
+  ctx.bezierCurveTo(0, 26, 8, 12, 22, 12);
+  ctx.bezierCurveTo(30, 12, 34, 18, 28, 24);
+  ctx.bezierCurveTo(22, 28, 15, 24, 16, 17);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(52, 0);
+  ctx.bezierCurveTo(26, 0, 12, 8, 12, 22);
+  ctx.bezierCurveTo(12, 30, 18, 34, 24, 28);
+  ctx.bezierCurveTo(28, 22, 24, 15, 17, 16);
+  ctx.stroke();
+
+  // Delicate diagonal leaf/fleur curl
+  ctx.strokeStyle = subtleColor || color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(8, 8);
+  ctx.quadraticCurveTo(30, 18, 38, 38);
+  ctx.quadraticCurveTo(18, 30, 8, 8);
+  ctx.stroke();
+
+  // Corner star dot
+  drawFourPointStar(ctx, 18, 18, 6.2, color);
+  ctx.restore();
+}
+
+function drawCalligraphicSignature(ctx, cx, cy, king, opts = {}) {
+  const {
+    fontSize = 48,
+    colorStart = '#8c5d0c',
+    colorMid = '#d4a13a',
+    colorEnd = '#7c5008',
+    flourishColor = 'rgba(158, 108, 20, 0.55)',
+    prefix = '— ',
+    align = 'center',
+    shadowColor = null,
+    flourishWidth = 135,
+  } = opts;
+  const label = `${prefix}${king || 'Gaspar'}`;
+  ctx.save();
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.font = `italic 600 ${fontSize}px ${FONT_SIGNATURE}`;
+
+  const metrics = ctx.measureText(label);
+  const textW = Math.max(metrics.width, 90);
+  const drawX = cx;
+  const centerLineX = align === 'right' ? cx - textW * 0.5 : align === 'left' ? cx + textW * 0.5 : cx;
+
+  if (shadowColor) {
+    ctx.fillStyle = shadowColor;
+    ctx.fillText(label, drawX + 1.2, cy + 1.8);
+  }
+
+  const grad = ctx.createLinearGradient(centerLineX - textW * 0.55, cy - fontSize * 0.4, centerLineX + textW * 0.55, cy + fontSize * 0.4);
+  grad.addColorStop(0.0, colorStart);
+  grad.addColorStop(0.5, colorMid);
+  grad.addColorStop(1.0, colorEnd);
+  ctx.fillStyle = grad;
+  ctx.fillText(label, drawX, cy);
+
+  // Delicate calligraphic flourish underline sweeping beneath the signature
+  const lineY = cy + fontSize * 0.42;
+  const halfF = Math.max(flourishWidth * 0.5, textW * 0.44);
+  ctx.strokeStyle = flourishColor;
+  ctx.lineWidth = Math.max(1.2, fontSize * 0.032);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(centerLineX - halfF * 0.92, lineY + 1);
+  ctx.bezierCurveTo(
+    centerLineX - halfF * 0.35, lineY + 6,
+    centerLineX + halfF * 0.40, lineY - 3.5,
+    centerLineX + halfF * 1.05, lineY + 0.5,
+  );
+  ctx.stroke();
+
+  // Tiny tapered curl at tail end
+  ctx.beginPath();
+  ctx.arc(centerLineX + halfF * 1.05, lineY - 2.5, 3.0, Math.PI * 0.5, Math.PI * 1.9, true);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Draws a museum-grade Three Kings Star of the East crest (8-point star + 3 interlocking royal arches/crowns)
+ * for the front brushed-gold foil (representing all Three Kings).
+ */
+function drawThreeKingsCrest(ctx, cx, cy, scale, darkBronze, midBronze, highlightGold) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Subtle concentric halo rings
+  ctx.strokeStyle = midBronze;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, 74, 0, TWO_PI);
+  ctx.stroke();
+
+  ctx.strokeStyle = darkBronze;
+  ctx.globalAlpha = 0.36;
+  ctx.setLineDash([4, 6]);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, 66, 0, TWO_PI);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+
+  // Radiant light rays behind the Star of the East
+  ctx.strokeStyle = highlightGold;
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TWO_PI;
+    const r1 = 22;
+    const r2 = i % 2 === 0 ? 48 : 34;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * r1, -24 + Math.sin(a) * r1);
+    ctx.lineTo(Math.cos(a) * r2, -24 + Math.sin(a) * r2);
+    ctx.stroke();
+  }
+
+  // Prominent 8-point Star of the East at apex
+  drawEightPointStar(ctx, 0, -28, 22, 6.2, darkBronze, midBronze);
+
+  // Three interlocking royal arches / crowns beneath the star
+  const drawMiniCrown = (ox, oy, w, h, lineW, fillAlpha) => {
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.strokeStyle = darkBronze;
+    ctx.lineWidth = lineW;
+    ctx.fillStyle = fillAlpha;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.44, h * 0.45);
+    ctx.lineTo(-w * 0.56, -h * 0.25);
+    ctx.lineTo(-w * 0.22, h * 0.05);
+    ctx.lineTo(0, -h * 0.56);
+    ctx.lineTo(w * 0.22, h * 0.05);
+    ctx.lineTo(w * 0.56, -h * 0.25);
+    ctx.lineTo(w * 0.44, h * 0.45);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Base band
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.44, h * 0.26);
+    ctx.lineTo(w * 0.44, h * 0.26);
+    ctx.stroke();
+
+    // Spire pearls
+    ctx.fillStyle = darkBronze;
+    for (const [px, py, pr] of [[-w * 0.56, -h * 0.30, 2.3], [0, -h * 0.62, 3.0], [w * 0.56, -h * 0.30, 2.3]]) {
+      ctx.beginPath();
+      ctx.arc(px, py, pr, 0, TWO_PI);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  // Three interlocking pointed arches behind the crowns
+  ctx.strokeStyle = midBronze;
+  ctx.lineWidth = 2.0;
+  for (const ax of [-24, 0, 24]) {
+    ctx.beginPath();
+    ctx.moveTo(ax - 18, 42);
+    ctx.quadraticCurveTo(ax - 18, 4, ax, -4);
+    ctx.quadraticCurveTo(ax + 18, 4, ax + 18, 42);
+    ctx.stroke();
+  }
+
+  // Left & right slightly tucked royal crowns
+  drawMiniCrown(-26, 28, 32, 26, 2.3, 'rgba(92, 48, 8, 0.14)');
+  drawMiniCrown(26, 28, 32, 26, 2.3, 'rgba(92, 48, 8, 0.14)');
+  // Center hero royal crown slightly higher & overlapping
+  drawMiniCrown(0, 22, 42, 32, 2.9, 'rgba(255, 240, 190, 0.36)');
+
+  // Ornate lower baseline ribbon curve
+  ctx.strokeStyle = darkBronze;
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(-48, 46);
+  ctx.quadraticCurveTo(0, 56, 48, 46);
+  ctx.stroke();
+
+  // Tiny center accent jewel
+  drawFourPointStar(ctx, 0, 51, 5.2, darkBronze);
+
+  ctx.restore();
+}
+
+/**
+ * Draws a symmetrical golden laurel wreath & beaded medallion frame around a King emblem.
+ */
+function drawLaurelMedallion(ctx, cx, cy, r, goldDark, goldMid, goldLight, starColor) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Subtle recessed metallic wash behind emblem
+  const wash = ctx.createRadialGradient(0, -r * 0.18, r * 0.08, 0, 0, r * 1.02);
+  wash.addColorStop(0.0, 'rgba(255, 248, 222, 0.44)');
+  wash.addColorStop(0.55, 'rgba(235, 200, 118, 0.16)');
+  wash.addColorStop(1.0, 'rgba(155, 108, 20, 0.03)');
+  ctx.fillStyle = wash;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.94, 0, TWO_PI);
+  ctx.fill();
+
+  // Inner fine ring + beaded pearl circle
+  ctx.strokeStyle = goldMid;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.88, 0, TWO_PI);
+  ctx.stroke();
+
+  ctx.fillStyle = goldMid;
+  const beadCount = 44;
+  for (let i = 0; i < beadCount; i++) {
+    const a = (i / beadCount) * TWO_PI;
+    // Leave tiny breathing gap right at bottom tie & top star
+    if (Math.abs(Math.sin(a)) > 0.97) continue;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82, 1.35, 0, TWO_PI);
+    ctx.fill();
+  }
+
+  // Symmetrical laurel branches on left and right sides
+  const leafPairs = 9;
+  for (const side of [-1, 1]) {
+    // Stem arc
+    ctx.strokeStyle = goldDark;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.02, side > 0 ? Math.PI * 0.40 : Math.PI * 0.60, side > 0 ? -Math.PI * 0.36 : Math.PI * 1.36, side > 0);
+    ctx.stroke();
+
+    for (let i = 0; i < leafPairs; i++) {
+      const frac = i / (leafPairs - 1);
+      const angle = side > 0
+        ? lerp(Math.PI * 0.36, -Math.PI * 0.32, frac)
+        : lerp(Math.PI * 0.64, Math.PI * 1.32, frac);
+      const lx = Math.cos(angle) * r * 1.02;
+      const ly = Math.sin(angle) * r * 1.02;
+      const leafSize = lerp(12.5, 8.2, Math.abs(frac - 0.38));
+
+      for (const tilt of [-0.52, 0.52]) {
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(angle - Math.PI / 2 + (side > 0 ? tilt : -tilt));
+        const lg = ctx.createLinearGradient(-leafSize, 0, leafSize, 0);
+        lg.addColorStop(0.0, goldDark);
+        lg.addColorStop(0.55, goldLight);
+        lg.addColorStop(1.0, goldMid);
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(leafSize * 0.55, -leafSize * 0.42, leafSize, 0);
+        ctx.quadraticCurveTo(leafSize * 0.55, leafSize * 0.42, 0, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(110, 72, 10, 0.38)';
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  // Bottom ribbon bow knot uniting the laurel branches
+  ctx.strokeStyle = goldDark;
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(-18, r * 1.01);
+  ctx.quadraticCurveTo(-8, r * 0.94, 0, r * 1.02);
+  ctx.quadraticCurveTo(8, r * 0.94, 18, r * 1.01);
+  ctx.stroke();
+  drawFourPointStar(ctx, 0, r * 1.02, 5.5, starColor);
+
+  // Tiny crown stars accenting the upper arc
+  drawFourPointStar(ctx, -r * 0.48, -r * 0.92, 5.0, starColor);
+  drawFourPointStar(ctx, r * 0.48, -r * 0.92, 5.0, starColor);
+  drawEightPointStar(ctx, 0, -r * 1.02, 9.0, 2.8, goldDark, goldLight);
+
+  ctx.restore();
+}
+
 /**
  * Draws crisp vector icon representing a 3D flip arrow (two curved arcs + arrowheads).
  */
@@ -198,9 +540,9 @@ function drawArrowHead(ctx, x, y, angle, size) {
 }
 
 /**
- * Draws refined minimalist royal vector emblem for each King:
- *  - Melchor: Royal Crown & Gold Treasure Chest (symbol of Gold) + M crest
- *  - Gaspar: Hanging Censer / Incense Vessel with rising wisps (symbol of Frankincense) + G crest
+ * Draws a museum-grade heraldic King emblem inside a golden laurel wreath medallion ring:
+ *  - Melchor: Ornate 5-spire fleur-de-lis Royal Crown with jewels perched above a banded Treasure Chest + radiant rays & Star of the East
+ *  - Gaspar: Ornate multi-tiered Royal Censer / Thurible (pedestal foot, scalloped dome, pierced arches, chains, curling incense smoke rising into an 8-point Star of the East)
  */
 function drawKingEmblem(ctx, cx, cy, scale, king, primaryColor, accentColor, showCrest = true) {
   const isMelchor = String(king || '').toLowerCase() === 'melchor';
@@ -210,140 +552,372 @@ function drawKingEmblem(ctx, cx, cy, scale, king, primaryColor, accentColor, sho
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // Delicate halo ring behind emblem
-  ctx.strokeStyle = accentColor;
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.arc(0, 0, 56, 0, TWO_PI);
-  ctx.stroke();
+  const goldDark = '#754c08';
+  const goldMid = '#b8821c';
+  const goldBright = '#f2d06b';
+  const goldCream = '#fff1be';
 
-  ctx.strokeStyle = primaryColor;
-  ctx.fillStyle = primaryColor;
+  const makeGoldGrad = (x0, y0, x1, y1) => {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0.0, goldDark);
+    g.addColorStop(0.32, goldMid);
+    g.addColorStop(0.55, goldBright);
+    g.addColorStop(0.76, goldCream);
+    g.addColorStop(1.0, goldDark);
+    return g;
+  };
+
+  // Golden laurel wreath medallion frame
+  drawLaurelMedallion(ctx, 0, 0, 74, goldDark, primaryColor || goldMid, goldBright, goldMid);
 
   if (isMelchor) {
-    // --- MELCHOR: Royal Crown (top) + Treasure Chest (bottom) ---
-    // Crown base
-    ctx.lineWidth = 3.6;
-    ctx.beginPath();
-    ctx.moveTo(-24, -12);
-    ctx.lineTo(-30, -34);
-    ctx.lineTo(-12, -22);
-    ctx.lineTo(0, -40);
-    ctx.lineTo(12, -22);
-    ctx.lineTo(30, -34);
-    ctx.lineTo(24, -12);
-    ctx.closePath();
-    ctx.stroke();
-
-    // Crown jewel dots
-    for (const [jx, jy, jr] of [[-30, -37, 3.2], [0, -43, 3.8], [30, -37, 3.2]]) {
+    // --- MELCHOR: Radiant Star of the East + 5-spire Fleur-de-lis Crown + Banded Treasure Chest ---
+    // Radiant golden rays behind the crown
+    ctx.save();
+    ctx.strokeStyle = 'rgba(205, 152, 42, 0.42)';
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < 11; i++) {
+      const a = lerp(-Math.PI * 0.92, -Math.PI * 0.08, i / 10);
+      const r1 = 22;
+      const r2 = i % 2 === 0 ? 52 : 38;
       ctx.beginPath();
-      ctx.arc(jx, jy, jr, 0, TWO_PI);
-      ctx.fill();
+      ctx.moveTo(Math.cos(a) * r1, -18 + Math.sin(a) * r1);
+      ctx.lineTo(Math.cos(a) * r2, -18 + Math.sin(a) * r2);
+      ctx.stroke();
     }
+    ctx.restore();
 
-    // Chest lid (arched top)
-    ctx.lineWidth = 3.4;
-    ctx.beginPath();
-    ctx.moveTo(-28, 12);
-    ctx.quadraticCurveTo(-28, -2, -14, -2);
-    ctx.lineTo(14, -2);
-    ctx.quadraticCurveTo(28, -2, 28, 12);
-    ctx.closePath();
-    ctx.stroke();
+    // 8-point Star of the East crowning the apex
+    drawEightPointStar(ctx, 0, -49, 13.5, 4.0, goldDark, goldBright);
 
-    // Chest body
+    // Subtle deep royal crimson velvet cap inside crown arches
+    ctx.fillStyle = 'rgba(130, 18, 38, 0.72)';
     ctx.beginPath();
-    ctx.rect(-28, 12, 56, 26);
-    ctx.stroke();
-
-    // Vertical brass bands
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(-14, -2);
-    ctx.lineTo(-14, 38);
-    ctx.moveTo(14, -2);
-    ctx.lineTo(14, 38);
-    ctx.stroke();
-
-    // Central diamond clasp
-    ctx.beginPath();
-    ctx.moveTo(0, 6);
-    ctx.lineTo(7, 13);
-    ctx.lineTo(0, 20);
-    ctx.lineTo(-7, 13);
+    ctx.moveTo(-26, -12);
+    ctx.quadraticCurveTo(-24, -30, 0, -34);
+    ctx.quadraticCurveTo(24, -30, 26, -12);
     ctx.closePath();
     ctx.fill();
 
+    // 5-spire Fleur-de-lis Royal Crown body
+    const crownGrad = makeGoldGrad(-34, -40, 34, -6);
+    ctx.fillStyle = crownGrad;
+    ctx.strokeStyle = goldDark;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-28, -9);
+    ctx.lineTo(-34, -30);
+    ctx.lineTo(-22, -20);
+    ctx.lineTo(-15, -35);
+    ctx.lineTo(-8, -22);
+    ctx.lineTo(0, -40);
+    ctx.lineTo(8, -22);
+    ctx.lineTo(15, -35);
+    ctx.lineTo(22, -20);
+    ctx.lineTo(34, -30);
+    ctx.lineTo(28, -9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Crown curved band
+    ctx.fillStyle = makeGoldGrad(-29, -15, 29, -7);
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(-29, -15, 58, 9.5, 3) : ctx.rect(-29, -15, 58, 9.5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tiny fleur-de-lis tips & faceted jewels
+    const spireTips = [[-34, -33, 2.7], [-15, -38, 2.8], [0, -43, 3.6], [15, -38, 2.8], [34, -33, 2.7]];
+    for (const [jx, jy, jr] of spireTips) {
+      ctx.fillStyle = goldCream;
+      ctx.strokeStyle = goldDark;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(jx, jy, jr, 0, TWO_PI);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Band faceted jewels (ruby, sapphire, emerald)
+    const jewels = [[-17, -10.2, '#b81d38'], [0, -10.2, '#1e69b8'], [17, -10.2, '#1b8a5a']];
+    for (const [jx, jy, col] of jewels) {
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(jx, jy - 3.0);
+      ctx.lineTo(jx + 3.2, jy);
+      ctx.lineTo(jx, jy + 3.0);
+      ctx.lineTo(jx - 3.2, jy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = goldCream;
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
+
+    // --- Banded Royal Treasure Chest below crown ---
+    const chestGrad = makeGoldGrad(-32, 0, 32, 42);
+    // Arched lid
+    ctx.fillStyle = 'rgba(88, 52, 16, 0.88)';
+    ctx.strokeStyle = goldDark;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(-31, 15);
+    ctx.quadraticCurveTo(-30, 1, -15, 1);
+    ctx.lineTo(15, 1);
+    ctx.quadraticCurveTo(30, 1, 31, 15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Lid bevel sheen
+    ctx.strokeStyle = goldBright;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-25, 12);
+    ctx.quadraticCurveTo(-22, 4.5, -13, 4.5);
+    ctx.lineTo(13, 4.5);
+    ctx.quadraticCurveTo(22, 4.5, 25, 12);
+    ctx.stroke();
+
+    // Chest body
+    ctx.fillStyle = 'rgba(66, 36, 10, 0.92)';
+    ctx.strokeStyle = goldDark;
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.rect(-31, 15, 62, 27);
+    ctx.fill();
+    ctx.stroke();
+
+    // Horizontal lid seam & base molding
+    ctx.fillStyle = chestGrad;
+    ctx.fillRect(-32, 14, 64, 4.5);
+    ctx.fillRect(-33, 39, 66, 4.2);
+    ctx.strokeRect(-32, 14, 64, 4.5);
+
+    // Vertical riveted golden straps
+    for (const sx of [-16.5, 16.5]) {
+      ctx.fillStyle = chestGrad;
+      ctx.fillRect(sx - 3.6, 1, 7.2, 41);
+      ctx.strokeStyle = goldDark;
+      ctx.lineWidth = 1.1;
+      ctx.strokeRect(sx - 3.6, 1, 7.2, 41);
+
+      // Tiny gold rivets
+      ctx.fillStyle = goldCream;
+      for (const ry of [6, 11.5, 22, 31, 36]) {
+        ctx.beginPath();
+        ctx.arc(sx, ry, 1.05, 0, TWO_PI);
+        ctx.fill();
+      }
+    }
+
+    // Ornate diamond escutcheon clasp & keyhole
+    ctx.fillStyle = makeGoldGrad(-9, 10, 9, 28);
+    ctx.strokeStyle = goldDark;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 8.5);
+    ctx.lineTo(9.5, 18.5);
+    ctx.lineTo(0, 28.5);
+    ctx.lineTo(-9.5, 18.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#2d1604';
+    ctx.beginPath();
+    ctx.arc(0, 17, 2.1, 0, TWO_PI);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-1.1, 18);
+    ctx.lineTo(1.1, 18);
+    ctx.lineTo(1.7, 22.8);
+    ctx.lineTo(-1.7, 22.8);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle glints flanking chest
+    drawFourPointStar(ctx, -40, 22, 5.2, goldMid);
+    drawFourPointStar(ctx, 40, 22, 5.2, goldMid);
+
     if (showCrest) {
-      ctx.font = `700 18px ${FONT_DISPLAY}`;
+      ctx.font = `700 13px ${FONT_DISPLAY}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('M', 0, 72);
+      ctx.fillStyle = goldDark;
+      drawTrackedText(ctx, 'M · ORO', 0, 56, 2.4);
     }
   } else {
-    // --- GASPAR: Incense Censer / Vessel with rising wisps & Star ---
-    // Top Bethlehem 4-point star
-    drawFourPointStar(ctx, 0, -40, 9.5, primaryColor);
+    // --- GASPAR: Multi-tiered Royal Censer / Thurible with chains, curling incense smoke & 8-pt Star ---
+    // Top 8-point Star of the East
+    drawEightPointStar(ctx, 0, -49, 13.0, 3.8, goldDark, goldBright);
 
-    // Rising delicate incense wisps
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(-12, -8);
-    ctx.bezierCurveTo(-18, -16, -6, -24, -12, -32);
-    ctx.moveTo(0, -10);
-    ctx.bezierCurveTo(6, -18, -6, -25, 0, -33);
-    ctx.moveTo(12, -8);
-    ctx.bezierCurveTo(6, -16, 18, -24, 12, -32);
-    ctx.stroke();
-
-    // Conical pierced lid dome
-    ctx.lineWidth = 3.4;
-    ctx.beginPath();
-    ctx.moveTo(-24, 6);
-    ctx.quadraticCurveTo(-14, -10, 0, -12);
-    ctx.quadraticCurveTo(14, -10, 24, 6);
-    ctx.closePath();
-    ctx.stroke();
-
-    // Vessel bowl rim & curved basin
-    ctx.beginPath();
-    ctx.moveTo(-28, 8);
-    ctx.lineTo(28, 8);
-    ctx.quadraticCurveTo(24, 28, 0, 30);
-    ctx.quadraticCurveTo(-24, 28, -28, 8);
-    ctx.stroke();
-
-    // Decorative filigree dots along lid
-    for (const dx of [-10, 0, 10]) {
+    // Graceful curling incense smoke ribbons rising from pierced dome to the star
+    const smokeDefs = [
+      { pts: [[-10, -4], [-22, -16], [-4, -27], [-14, -40]], w: 2.3, a: 0.56 },
+      { pts: [[0, -6], [10, -18], [-8, -29], [2, -41]], w: 2.8, a: 0.68 },
+      { pts: [[10, -4], [22, -15], [4, -26], [13, -39]], w: 2.2, a: 0.52 },
+    ];
+    for (const sm of smokeDefs) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(196, 152, 62, ${sm.a})`;
+      ctx.lineWidth = sm.w;
       ctx.beginPath();
-      ctx.arc(dx, 0, 2.2, 0, TWO_PI);
+      ctx.moveTo(sm.pts[0][0], sm.pts[0][1]);
+      ctx.bezierCurveTo(sm.pts[1][0], sm.pts[1][1], sm.pts[2][0], sm.pts[2][1], sm.pts[3][0], sm.pts[3][1]);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 250, 232, ${sm.a * 0.72})`;
+      ctx.lineWidth = sm.w * 0.45;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Hanging crown ring + 3 delicate golden chains down to censer rim lugs
+    ctx.strokeStyle = goldDark;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, -34, 4.2, 0, TWO_PI);
+    ctx.stroke();
+
+    const chainColor = goldMid;
+    const drawChain = (x1, y1, cx1, cy1, x2, y2) => {
+      ctx.save();
+      ctx.strokeStyle = chainColor;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([2.8, 2.2]);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo(cx1, cy1, x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawChain(-2, -30, -24, -14, -31, 10);
+    drawChain(2, -30, 24, -14, 31, 10);
+    drawChain(0, -30, 0, -18, 0, -13);
+
+    // Finial spire atop dome lid
+    ctx.fillStyle = makeGoldGrad(-4, -16, 4, -5);
+    ctx.strokeStyle = goldDark;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.arc(0, -11.5, 3.6, 0, TWO_PI);
+    ctx.fill();
+    ctx.stroke();
+
+    // Scalloped pierced dome lid
+    ctx.fillStyle = makeGoldGrad(-28, -9, 28, 10);
+    ctx.strokeStyle = goldDark;
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.moveTo(-27, 9);
+    ctx.bezierCurveTo(-26, -3, -13, -10, 0, -10);
+    ctx.bezierCurveTo(13, -10, 26, -3, 27, 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Pierced gothic arches on the dome revealing warm glowing embers inside
+    for (const ax of [-13, 0, 13]) {
+      ctx.fillStyle = 'rgba(145, 58, 18, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(ax - 3.6, 5.5);
+      ctx.quadraticCurveTo(ax - 3.6, -2.2, ax, -3.5);
+      ctx.quadraticCurveTo(ax + 3.6, -2.2, ax + 3.6, 5.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = goldCream;
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+    }
+
+    // Ornate beaded rim collar separating dome and bowl
+    ctx.fillStyle = makeGoldGrad(-32, 8, 32, 14);
+    ctx.strokeStyle = goldDark;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.rect(-31, 8, 62, 5.5);
+    ctx.fill();
+    ctx.stroke();
+
+    for (let bx = -26; bx <= 26; bx += 6.5) {
+      ctx.fillStyle = goldCream;
+      ctx.beginPath();
+      ctx.arc(bx, 10.7, 1.3, 0, TWO_PI);
       ctx.fill();
     }
 
-    // Chalice stem & pedestal foot
-    ctx.lineWidth = 3.2;
+    // Side lug rings for hanging chains
+    ctx.strokeStyle = goldDark;
+    ctx.lineWidth = 1.9;
     ctx.beginPath();
-    ctx.moveTo(0, 30);
-    ctx.lineTo(0, 39);
-    ctx.moveTo(-15, 41);
-    ctx.quadraticCurveTo(0, 36, 15, 41);
+    ctx.arc(-32.5, 11, 4.0, Math.PI * 0.45, Math.PI * 1.55);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(32.5, 11, 4.0, -Math.PI * 0.55, Math.PI * 0.55);
     ctx.stroke();
 
-    // Subtle side handles
-    ctx.lineWidth = 2.4;
+    // Fluted royal basin bowl
+    ctx.fillStyle = makeGoldGrad(-29, 13, 29, 34);
+    ctx.strokeStyle = goldDark;
+    ctx.lineWidth = 1.9;
     ctx.beginPath();
-    ctx.arc(-28, 15, 5.5, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.moveTo(-29, 13.5);
+    ctx.bezierCurveTo(-27, 28, -14, 34, 0, 34);
+    ctx.bezierCurveTo(14, 34, 27, 28, 29, 13.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Delicate vertical fluting ribs on bowl
+    ctx.strokeStyle = 'rgba(117, 76, 8, 0.42)';
+    ctx.lineWidth = 1.1;
+    for (const rx of [-18, -9, 0, 9, 18]) {
+      ctx.beginPath();
+      ctx.moveTo(rx, 14.5);
+      ctx.quadraticCurveTo(rx * 0.72, 27, rx * 0.25, 32.5);
+      ctx.stroke();
+    }
+
+    // Turned chalice stem & decorative knop bead
+    ctx.fillStyle = makeGoldGrad(-7, 34, 7, 41);
+    ctx.strokeStyle = goldDark;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.rect(-5, 33.5, 10, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 37, 4.4, 0, TWO_PI);
+    ctx.fill();
+    ctx.stroke();
+
+    // Curved pedestal base & claw feet
+    ctx.fillStyle = makeGoldGrad(-20, 40, 20, 46);
+    ctx.beginPath();
+    ctx.moveTo(-19, 45.5);
+    ctx.quadraticCurveTo(-12, 39.5, 0, 39.5);
+    ctx.quadraticCurveTo(12, 39.5, 19, 45.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Subtle feet scrolls
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(-19, 45.5, 2.5, Math.PI * 0.2, Math.PI * 1.4);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(28, 15, 5.5, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.arc(19, 45.5, 2.5, -Math.PI * 0.4, Math.PI * 0.8);
     ctx.stroke();
 
     if (showCrest) {
-      ctx.font = `700 18px ${FONT_DISPLAY}`;
+      ctx.font = `700 13px ${FONT_DISPLAY}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('G', 0, 72);
+      ctx.fillStyle = goldDark;
+      drawTrackedText(ctx, 'G · INCIENSO', 0, 56, 2.0);
     }
   }
 
@@ -621,28 +1195,27 @@ function paintGiftTagCanvas(canvas, profile) {
   ctx.fill();
 
   const name = (profile?.fullName || profile?.name || 'Gabriel').toUpperCase();
-  const king = (profile?.king || 'Gaspar').toUpperCase();
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#8d6424';
   ctx.font = `700 22px ${FONT_BODY}`;
-  drawTrackedText(ctx, 'PARA:', 274, 120, 4);
+  drawTrackedText(ctx, 'PARA', 274, 118, 5);
 
   ctx.fillStyle = '#2d0c18';
   ctx.font = `700 58px ${FONT_DISPLAY}`;
-  ctx.fillText(name, 274, 172, 340);
+  ctx.fillText(name, 274, 170, 340);
 
-  ctx.strokeStyle = 'rgba(198,141,38,0.6)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(176,120,26,0.72)';
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.moveTo(160, 214);
-  ctx.lineTo(388, 214);
+  ctx.moveTo(92, 210);
+  ctx.lineTo(456, 210);
   ctx.stroke();
 
-  ctx.fillStyle = '#6f4c1a';
-  ctx.font = `600 24px ${FONT_BODY}`;
-  drawTrackedText(ctx, `DE: ${king}`, 274, 240, 3);
+  ctx.fillStyle = '#3c2107';
+  ctx.font = `700 20px ${FONT_BODY}`;
+  ctx.fillText('DE: SS. MM. LOS REYES MAGOS', 274, 240, 392);
 }
 
 function createMirroredObsidianTexture() {
@@ -706,36 +1279,108 @@ function createMirroredObsidianTexture() {
   return tex;
 }
 
-function createSealMedallionTexture(labelNum) {
-  const c = createCanvas(256, 256);
+function createEdgeTapeTexture() {
+  const c = createCanvas(256, 512);
   const ctx = c.getContext('2d');
 
-  const bg = ctx.createRadialGradient(128, 112, 16, 128, 128, 124);
-  bg.addColorStop(0, '#fff7d4');
-  bg.addColorStop(0.35, '#ffcf63');
-  bg.addColorStop(0.72, '#4cc4ff');
-  bg.addColorStop(1, '#12538a');
-  ctx.fillStyle = bg;
-  ctx.beginPath();
-  ctx.arc(128, 128, 124, 0, TWO_PI);
-  ctx.fill();
+  // Rich jewel-like obsidian-sapphire & burnished gold security tape (resists ACES blowout!)
+  const base = ctx.createLinearGradient(0, 0, 256, 0);
+  base.addColorStop(0.0, '#c8922d');
+  base.addColorStop(0.08, '#f0c96a');
+  base.addColorStop(0.14, '#2aa8dc');
+  base.addColorStop(0.22, '#072240');
+  base.addColorStop(0.50, '#0f4c7d');
+  base.addColorStop(0.78, '#072240');
+  base.addColorStop(0.86, '#2aa8dc');
+  base.addColorStop(0.92, '#f0c96a');
+  base.addColorStop(1.0, '#c8922d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 256, 512);
 
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 8;
-  ctx.beginPath();
-  ctx.arc(128, 128, 92, 0, TWO_PI);
-  ctx.stroke();
+  // Fine holographic diagonal chevron weave
+  ctx.strokeStyle = 'rgba(128, 224, 255, 0.28)';
+  ctx.lineWidth = 3.5;
+  for (let y = -256; y < 768; y += 30) {
+    ctx.beginPath();
+    ctx.moveTo(22, y);
+    ctx.lineTo(128, y + 46);
+    ctx.lineTo(234, y);
+    ctx.stroke();
+  }
 
-  ctx.fillStyle = 'rgba(8, 26, 52, 0.88)';
-  ctx.beginPath();
-  ctx.arc(128, 128, 84, 0, TWO_PI);
-  ctx.fill();
+  // Crisp metallic gold edge rails with dark inner bevel line
+  ctx.fillStyle = '#e6b852';
+  ctx.fillRect(8, 0, 12, 512);
+  ctx.fillRect(236, 0, 12, 512);
+  ctx.fillStyle = 'rgba(8, 26, 48, 0.65)';
+  ctx.fillRect(20, 0, 4, 512);
+  ctx.fillRect(232, 0, 4, 512);
 
-  ctx.fillStyle = '#ffe28e';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `700 94px ${FONT_DISPLAY}`;
-  ctx.fillText(String(labelNum), 128, 132);
+  // Refined glowing cyan-gold center filament (saturated, not pure white)
+  const core = ctx.createLinearGradient(104, 0, 152, 0);
+  core.addColorStop(0.0, 'rgba(64, 200, 255, 0)');
+  core.addColorStop(0.40, 'rgba(116, 224, 255, 0.85)');
+  core.addColorStop(0.50, 'rgba(255, 228, 150, 0.88)');
+  core.addColorStop(0.60, 'rgba(116, 224, 255, 0.85)');
+  core.addColorStop(1.0, 'rgba(64, 200, 255, 0)');
+  ctx.fillStyle = core;
+  ctx.fillRect(104, 0, 48, 512);
+
+  // Soft tapered cyan-gold glint near the 90-degree crease (y=0)
+  const tip = ctx.createLinearGradient(0, 0, 0, 96);
+  tip.addColorStop(0.0, 'rgba(186, 240, 255, 0.72)');
+  tip.addColorStop(0.32, 'rgba(82, 204, 255, 0.34)');
+  tip.addColorStop(1.0, 'rgba(82, 204, 255, 0)');
+  ctx.fillStyle = tip;
+  ctx.fillRect(0, 0, 256, 96);
+
+  // Delicate gold diamond clasp ticks along center filament
+  ctx.fillStyle = '#f5d27a';
+  for (let y = 72; y < 480; y += 96) {
+    ctx.beginPath();
+    ctx.moveTo(128, y - 10);
+    ctx.lineTo(138, y);
+    ctx.lineTo(128, y + 10);
+    ctx.lineTo(118, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Tapered soft fade & gold end-cap border at tail end (y=512)
+  ctx.fillStyle = '#d9a43a';
+  ctx.fillRect(0, 502, 256, 10);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createTapeAuraTexture() {
+  const w = 128;
+  const h = 256;
+  const c = createCanvas(w, h);
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, w, h);
+
+  // Smooth 2D Gaussian-feathered glow pill reaching EXACT alpha 0 at all 4 borders
+  const img = ctx.createImageData(w, h);
+  const data = img.data;
+  for (let y = 0; y < h; y++) {
+    const ny = (y / (h - 1)) * 2 - 1; // -1..1
+    const fadeY = Math.pow(Math.max(0, 1 - ny * ny), 2.1);
+    for (let x = 0; x < w; x++) {
+      const nx = (x / (w - 1)) * 2 - 1; // -1..1
+      const fadeX = Math.pow(Math.max(0, 1 - nx * nx), 2.4);
+      const a = Math.round(fadeX * fadeY * 255);
+      const idx = (y * w + x) * 4;
+      data[idx] = 255;
+      data[idx + 1] = 255;
+      data[idx + 2] = 255;
+      data[idx + 3] = a;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -892,11 +1537,11 @@ function paintFrontUnderCanvas(c) {
   ctx.lineWidth = 1.5;
   ctx.strokeRect(42, 42, w - 84, h - 84);
 
-  // Corner 4-point gold stars
-  drawFourPointStar(ctx, 64, 64, 10, 'rgba(255, 224, 136, 0.65)');
-  drawFourPointStar(ctx, w - 64, 64, 10, 'rgba(255, 224, 136, 0.65)');
-  drawFourPointStar(ctx, 64, h - 64, 10, 'rgba(255, 224, 136, 0.65)');
-  drawFourPointStar(ctx, w - 64, h - 64, 10, 'rgba(255, 224, 136, 0.65)');
+  // Corner filigree flourishes (subtle champagne gold)
+  drawFiligreeCorner(ctx, 44, 44, 1, 1, 'rgba(255, 224, 136, 0.56)', 'rgba(255, 224, 136, 0.28)');
+  drawFiligreeCorner(ctx, w - 44, 44, -1, 1, 'rgba(255, 224, 136, 0.56)', 'rgba(255, 224, 136, 0.28)');
+  drawFiligreeCorner(ctx, 44, h - 44, 1, -1, 'rgba(255, 224, 136, 0.56)', 'rgba(255, 224, 136, 0.28)');
+  drawFiligreeCorner(ctx, w - 44, h - 44, -1, -1, 'rgba(255, 224, 136, 0.56)', 'rgba(255, 224, 136, 0.28)');
 
   // Circular gold medallion holding pure vector flip-arrow icon (NO emoji)
   const iconY = h * 0.365;
@@ -918,10 +1563,11 @@ function paintFrontUnderCanvas(c) {
   ctx.fillText('Cara incorrecta', w * 0.5, h * 0.665, w - 120);
 }
 
-function paintBackUnderCanvas(c) {
+function paintBackUnderCanvas(c, profile) {
   const w = c.width;
   const h = c.height;
   const ctx = c.getContext('2d');
+  const king = profile?.king || 'Gaspar';
 
   // Luminous cobalt-sky & celestial gold entre CIELOS backdrop
   const bg = ctx.createLinearGradient(0, 0, w, h);
@@ -1024,7 +1670,20 @@ function paintBackUnderCanvas(c) {
   // Subtitle: entre CIELOS · MADRID
   ctx.fillStyle = '#FFE89E';
   ctx.font = `600 40px ${FONT_DISPLAY}`;
-  drawTrackedText(ctx, 'entre CIELOS · MADRID', w * 0.5, h * 0.745, 3);
+  drawTrackedText(ctx, 'entre CIELOS · MADRID', w * 0.5, h * 0.725, 3);
+
+  // Discreet calligraphic signature of the King tucked cleanly at bottom
+  drawCalligraphicSignature(ctx, w * 0.5, h * 0.87, king, {
+    fontSize: 40,
+    colorStart: '#FFF2C6',
+    colorMid: '#FFE084',
+    colorEnd: '#E8B84E',
+    flourishColor: 'rgba(255, 232, 160, 0.58)',
+    prefix: '— ',
+    align: 'center',
+    shadowColor: 'rgba(6, 20, 48, 0.52)',
+    flourishWidth: 140,
+  });
 }
 
 function paintScratchFoilCanvas(ctx, w, h, variant, profile) {
@@ -1080,50 +1739,66 @@ function paintScratchFoilCanvas(ctx, w, h, variant, profile) {
     }
 
     // Double ornamental border (champagne gold + refined navy hairline)
-    ctx.strokeStyle = 'rgba(168, 122, 34, 0.58)';
+    ctx.strokeStyle = 'rgba(168, 122, 34, 0.64)';
     ctx.lineWidth = 4;
     ctx.strokeRect(28, 28, w - 56, h - 56);
     ctx.strokeStyle = 'rgba(16, 42, 84, 0.28)';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(42, 42, w - 84, h - 84);
 
-    // Subtle corner stars in gold
-    drawFourPointStar(ctx, 68, 68, 13, '#b88424');
-    drawFourPointStar(ctx, w - 68, 68, 13, '#b88424');
-    drawFourPointStar(ctx, 68, h - 68, 13, '#b88424');
-    drawFourPointStar(ctx, w - 68, h - 68, 13, '#b88424');
+    // Fine filigree corner flourishes in metallic bronze gold
+    drawFiligreeCorner(ctx, 44, 44, 1, 1, '#a9771c', 'rgba(158, 108, 20, 0.42)');
+    drawFiligreeCorner(ctx, w - 44, 44, -1, 1, '#a9771c', 'rgba(158, 108, 20, 0.42)');
+    drawFiligreeCorner(ctx, 44, h - 44, 1, -1, '#a9771c', 'rgba(158, 108, 20, 0.42)');
+    drawFiligreeCorner(ctx, w - 44, h - 44, -1, -1, '#a9771c', 'rgba(158, 108, 20, 0.42)');
 
-    // Prominent custom vector King emblem in crisp warm gold lines
+    // Prominent museum-grade heraldic King emblem inside golden laurel wreath medallion
     drawKingEmblem(
       ctx,
       w * 0.5,
-      h * 0.31,
-      1.26,
+      h * 0.295,
+      1.32,
       king,
       '#9e6c14',
-      'rgba(168, 122, 34, 0.38)',
+      'rgba(168, 122, 34, 0.42)',
       true,
     );
 
-    // Clean Outfit typography: back foil uses regal Orient wording without label prefixes or emojis
+    // Clean Outfit / Cormorant Garamond typography (no side label prefixes, no emojis)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
     ctx.fillStyle = '#6f4e16';
-    ctx.font = `600 28px ${FONT_DISPLAY}`;
-    drawTrackedText(ctx, 'ENVIADO DESDE ORIENTE', w * 0.5, h * 0.615, 7);
+    ctx.font = `600 24px ${FONT_DISPLAY}`;
+    drawTrackedText(ctx, 'ENVIADO DESDE ORIENTE', w * 0.5, h * 0.59, 6.5);
 
-    // Subtle gold hairline under top line
-    ctx.strokeStyle = 'rgba(158, 108, 20, 0.42)';
-    ctx.lineWidth = 2;
+    // Subtle ornamental gold hairline divider with tiny center star
+    ctx.strokeStyle = 'rgba(158, 108, 20, 0.45)';
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(w * 0.5 - 150, h * 0.665);
-    ctx.lineTo(w * 0.5 + 150, h * 0.665);
+    ctx.moveTo(w * 0.5 - 165, h * 0.635);
+    ctx.lineTo(w * 0.5 - 18, h * 0.635);
+    ctx.moveTo(w * 0.5 + 18, h * 0.635);
+    ctx.lineTo(w * 0.5 + 165, h * 0.635);
     ctx.stroke();
+    drawFourPointStar(ctx, w * 0.5, h * 0.635, 6.2, '#a9771c');
 
     ctx.fillStyle = '#11294f';
-    ctx.font = `600 74px ${FONT_DISPLAY}`;
-    ctx.fillText('Otra oportunidad', w * 0.5, h * 0.77, w - 150);
+    ctx.font = `600 72px ${FONT_SERIF}`;
+    ctx.fillText('Otra oportunidad', w * 0.5, h * 0.725, w - 150);
+
+    // Handwritten calligraphic King signature with delicate flourish underline
+    drawCalligraphicSignature(ctx, w - 110, h * 0.865, king, {
+      fontSize: 52,
+      colorStart: '#6e4706',
+      colorMid: '#b9821c',
+      colorEnd: '#7b5008',
+      flourishColor: 'rgba(158, 108, 20, 0.60)',
+      prefix: '— ',
+      align: 'right',
+      shadowColor: 'rgba(255, 252, 238, 0.75)',
+      flourishWidth: 165,
+    });
   } else {
     // Rich brushed metallic royal gold foil (Front Face)
     const g = ctx.createLinearGradient(0, 0, w, h);
@@ -1169,44 +1844,44 @@ function paintScratchFoilCanvas(ctx, w, h, variant, profile) {
       ctx.fill();
     }
 
-    // Refined thin ornamental double border
-    ctx.strokeStyle = 'rgba(72, 34, 6, 0.48)';
+    // Refined double ornamental border
+    ctx.strokeStyle = 'rgba(72, 34, 6, 0.50)';
     ctx.lineWidth = 4;
     ctx.strokeRect(28, 28, w - 56, h - 56);
     ctx.strokeStyle = 'rgba(72, 34, 6, 0.24)';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(42, 42, w - 84, h - 84);
 
-    drawFourPointStar(ctx, 68, 68, 13, '#5c3108');
-    drawFourPointStar(ctx, w - 68, 68, 13, '#5c3108');
-    drawFourPointStar(ctx, 68, h - 68, 13, '#5c3108');
-    drawFourPointStar(ctx, w - 68, h - 68, 13, '#5c3108');
+    // Filigree corner flourishes in antique bronze
+    drawFiligreeCorner(ctx, 44, 44, 1, 1, 'rgba(78, 38, 6, 0.72)', 'rgba(92, 48, 8, 0.36)');
+    drawFiligreeCorner(ctx, w - 44, 44, -1, 1, 'rgba(78, 38, 6, 0.72)', 'rgba(92, 48, 8, 0.36)');
+    drawFiligreeCorner(ctx, 44, h - 44, 1, -1, 'rgba(78, 38, 6, 0.72)', 'rgba(92, 48, 8, 0.36)');
+    drawFiligreeCorner(ctx, w - 44, h - 44, -1, -1, 'rgba(78, 38, 6, 0.72)', 'rgba(92, 48, 8, 0.36)');
 
-    // Subtle King vector emblem (minimalist bronze linework)
-    drawKingEmblem(
+    // Refined Three Kings Star of the East heraldic crest (representing all Three Kings!)
+    drawThreeKingsCrest(
       ctx,
       w * 0.5,
-      h * 0.34,
-      1.08,
-      king,
-      'rgba(62, 28, 4, 0.78)',
-      'rgba(72, 34, 6, 0.24)',
-      false,
+      h * 0.315,
+      1.26,
+      '#462104',
+      'rgba(104, 58, 10, 0.62)',
+      'rgba(255, 245, 200, 0.58)',
     );
 
     // Subtle thin pill framing the clean Outfit CTA
     ctx.fillStyle = 'rgba(58, 30, 8, 0.08)';
-    ctx.strokeStyle = 'rgba(72, 34, 6, 0.42)';
+    ctx.strokeStyle = 'rgba(72, 34, 6, 0.45)';
     ctx.lineWidth = 3;
-    drawRoundedRectPath(ctx, 180, h * 0.56, w - 360, 128, 64);
+    drawRoundedRectPath(ctx, 180, h * 0.59, w - 360, 126, 63);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#2d1404';
-    ctx.font = `700 68px ${FONT_DISPLAY}`;
-    drawTrackedText(ctx, 'RASCA AQUÍ', w * 0.5, h * 0.56 + 66, 8);
+    ctx.font = `700 66px ${FONT_DISPLAY}`;
+    drawTrackedText(ctx, 'RASCA AQUÍ', w * 0.5, h * 0.59 + 64, 8);
   }
 
   ctx.restore();
@@ -1789,78 +2464,212 @@ export function createGift3DEngine(containerEl) {
     lidTrimGeo.translate(0, -0.06, 0);
     lidGroup.add(new THREE.Mesh(lidTrimGeo, goldSolidMat));
 
-    // Ribbons & Bow
+    // Dynamic Segmented Silk Ribbon & Sculpted Bow (genuinely unties on Tap 1!)
     const ribbonGroup = new THREE.Group();
     group.add(ribbonGroup);
 
+    // Cloned silk material so opacity fade only affects the ribbon during untying
+    const silkMat = trackMat(new THREE.MeshStandardMaterial({
+      map: goldTex,
+      color: 0xffe6a3,
+      roughness: 0.25,
+      metalness: 0.88,
+      envMapIntensity: 1.55,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 1,
+    }));
+
+    const silkKnotMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0xf6cc68,
+      roughness: 0.22,
+      metalness: 0.92,
+      envMapIntensity: 1.6,
+      transparent: true,
+      opacity: 1,
+    }));
+
     const rWidth = 0.28;
-    const rSpanBody = boxW + 0.085;
-    const rSpanLid = lidW + 0.09;
+    const lidTopY = boxH / 2 + lidH - 0.105; // ~1.055 (clears lid bevel top at 1.04 cleanly!)
+    const lidHalf = lidW / 2 + 0.062;       // ~1.112 (clears lid bevel 1.085 & gold rim 1.102!)
+    const boxHalf = boxW / 2 + 0.048;       // ~1.008 (clears body bevel 0.99 cleanly!)
+    const lidBotY = boxH / 2 - 0.19;        // ~0.55 (just below lid rim bottom!)
+    const boxBotY = -boxH / 2 - 0.08;       // ~-0.82 (tucks neatly above base trim!)
 
-    const bodyBandH = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rSpanBody, boxH + 0.04, rWidth)), goldMat);
-    bodyBandH.position.y = -0.10;
-    ribbonGroup.add(bodyBandH);
+    // Helper: builds a high-segment flat silk strip following an array of centerline points (local X/Y/Z)
+    // storing base positions and normalized arc coordinate u in [0, 1] for smooth vertex peeling & silk waves.
+    function makeAnimatedSilkStrip(pathPoints, width, segsU, outwardDir, sideAxis, mat) {
+      const curve = new THREE.CatmullRomCurve3(pathPoints, false, 'catmullrom', 0.12);
+      const pts = curve.getPoints(segsU);
+      const verts = [];
+      const uvs = [];
+      const indices = [];
+      const uAttr = [];
 
-    const bodyBandV = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rWidth, boxH + 0.04, rSpanBody)), goldMat);
-    bodyBandV.position.y = -0.10;
-    ribbonGroup.add(bodyBandV);
+      const hw = width / 2;
+      for (let i = 0; i <= segsU; i++) {
+        const u = i / segsU;
+        const p = pts[i];
+        const left = p.clone().addScaledVector(sideAxis, -hw);
+        const right = p.clone().addScaledVector(sideAxis, hw);
+        verts.push(left.x, left.y, left.z, right.x, right.y, right.z);
+        uvs.push(0, u * 4.5, 1, u * 4.5);
+        uAttr.push(u, u);
+        if (i < segsU) {
+          const a = i * 2;
+          const b = a + 1;
+          const c = a + 2;
+          const d = a + 3;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
 
-    const lidBandY = boxH / 2 + 0.13;
-    const lidBandH = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rSpanLid, lidH + 0.08, rWidth)), goldMat);
-    lidBandH.position.y = lidBandY;
-    ribbonGroup.add(lidBandH);
+      const geo = trackGeo(new THREE.BufferGeometry());
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
 
-    const lidBandV = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(rWidth, lidH + 0.08, rSpanLid)), goldMat);
-    lidBandV.position.y = lidBandY;
-    ribbonGroup.add(lidBandV);
-
-    const bowGroup = new THREE.Group();
-    bowGroup.position.set(0, boxH / 2 + lidH - 0.12, 0);
-    ribbonGroup.add(bowGroup);
-
-    const addBowLoop = (angleY, scaleX, scaleY, tiltZ) => {
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0.02, 0),
-        new THREE.Vector3(0.26 * scaleX, 0.24 * scaleY, 0.08),
-        new THREE.Vector3(0.68 * scaleX, 0.42 * scaleY, 0.04),
-        new THREE.Vector3(0.84 * scaleX, 0.18 * scaleY, -0.02),
-        new THREE.Vector3(0.45 * scaleX, 0.02, -0.05),
-        new THREE.Vector3(0, 0.01, 0),
-      ]);
-      const geo = trackGeo(new THREE.TubeGeometry(curve, 24, 0.095, 10, false));
-      geo.scale(1, 0.85, 1.35);
-      const mesh = new THREE.Mesh(geo, goldMat);
-      mesh.rotation.y = angleY;
-      mesh.rotation.z = tiltZ;
-      bowGroup.add(mesh);
-    };
-
-    addBowLoop(0, 1.02, 1.0, 0.06);
-    addBowLoop(Math.PI, 1.02, 1.0, 0.06);
-    addBowLoop(Math.PI / 2, 0.9, 0.88, 0.08);
-    addBowLoop(-Math.PI / 2, 0.9, 0.88, 0.08);
-    addBowLoop(0.68, 0.72, 1.15, -0.14);
-    addBowLoop(0.68 + Math.PI, 0.72, 1.15, -0.14);
-
-    for (const sign of [-1, 1]) {
-      const tailCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(sign * 0.08, 0.02, 0.12),
-        new THREE.Vector3(sign * 0.28, -0.01, 0.56),
-        new THREE.Vector3(sign * 0.44, -0.05, 0.98),
-        new THREE.Vector3(sign * 0.52, -0.26, 1.16),
-      ]);
-      const tailGeo = trackGeo(new THREE.TubeGeometry(tailCurve, 18, 0.065, 8, false));
-      tailGeo.scale(1.2, 0.28, 1);
-      bowGroup.add(new THREE.Mesh(tailGeo, goldMat));
+      const mesh = new THREE.Mesh(geo, mat);
+      ribbonGroup.add(mesh);
+      return {
+        mesh,
+        geo,
+        basePos: new Float32Array(verts),
+        uVals: new Float32Array(uAttr),
+        outward: outwardDir.clone().normalize(),
+        side: sideAxis.clone().normalize(),
+        segsU,
+      };
     }
 
-    const knotGeo = trackGeo(new THREE.SphereGeometry(0.18, 20, 16));
-    knotGeo.scale(1.2, 0.86, 1.1);
-    const knot = new THREE.Mesh(knotGeo, goldSolidMat);
-    knot.position.y = 0.1;
+    // 4 wrap-around silk cross-ribbon strips hugging the lid top, lid rim, and box wall down to the base
+    const wrapConfigs = [
+      { out: new THREE.Vector3(1, 0, 0), side: new THREE.Vector3(0, 0, 1) },
+      { out: new THREE.Vector3(-1, 0, 0), side: new THREE.Vector3(0, 0, 1) },
+      { out: new THREE.Vector3(0, 0, 1), side: new THREE.Vector3(1, 0, 0) },
+      { out: new THREE.Vector3(0, 0, -1), side: new THREE.Vector3(1, 0, 0) },
+    ];
+
+    const wrapStrips = wrapConfigs.map((cfg, idx) => {
+      const d = cfg.out;
+      const yOffset = idx < 2 ? 0.012 : 0.004; // prevent z-fighting right at knot crossing
+      const pts = [
+        new THREE.Vector3(d.x * 0.02, lidTopY + yOffset, d.z * 0.02),
+        new THREE.Vector3(d.x * (lidHalf * 0.52), lidTopY + yOffset, d.z * (lidHalf * 0.52)),
+        new THREE.Vector3(d.x * (lidHalf - 0.03), lidTopY + yOffset, d.z * (lidHalf - 0.03)),
+        new THREE.Vector3(d.x * lidHalf, lidTopY - 0.04, d.z * lidHalf),
+        new THREE.Vector3(d.x * lidHalf, lidBotY + 0.06, d.z * lidHalf),
+        new THREE.Vector3(d.x * (boxHalf + 0.012), lidBotY - 0.02, d.z * (boxHalf + 0.012)),
+        new THREE.Vector3(d.x * boxHalf, 0.02, d.z * boxHalf),
+        new THREE.Vector3(d.x * boxHalf, boxBotY, d.z * boxHalf),
+      ];
+      return makeAnimatedSilkStrip(pts, rWidth, 26, cfg.out, cfg.side, silkMat);
+    });
+
+    // Sculpted bow assembly at center top of lid
+    const bowGroup = new THREE.Group();
+    bowGroup.position.set(0, lidTopY + 0.022, 0);
+    ribbonGroup.add(bowGroup);
+
+    // 2 sculpted primary silk loops (left & right) that collapse smoothly into the knot during Phase A
+    const bowLoops = [];
+    for (const sign of [-1, 1]) {
+      const loopPivot = new THREE.Group();
+      loopPivot.position.set(0, 0.02, 0);
+      bowGroup.add(loopPivot);
+
+      const loopCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.01, 0),
+        new THREE.Vector3(sign * 0.24, 0.26, 0.09),
+        new THREE.Vector3(sign * 0.68, 0.44, 0.04),
+        new THREE.Vector3(sign * 0.88, 0.22, -0.03),
+        new THREE.Vector3(sign * 0.50, 0.03, -0.06),
+        new THREE.Vector3(0, 0.01, 0),
+      ]);
+      const loopGeo = trackGeo(new THREE.TubeGeometry(loopCurve, 28, 0.098, 12, false));
+      loopGeo.scale(1, 0.82, 1.38);
+      const loopMesh = new THREE.Mesh(loopGeo, silkMat);
+      loopPivot.add(loopMesh);
+
+      // Subtle inner satin crease arch for sculptural fullness
+      const innerCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.02, -0.01),
+        new THREE.Vector3(sign * 0.22, 0.16, -0.08),
+        new THREE.Vector3(sign * 0.52, 0.24, -0.10),
+        new THREE.Vector3(sign * 0.60, 0.08, -0.04),
+        new THREE.Vector3(0, 0.02, -0.01),
+      ]);
+      const innerGeo = trackGeo(new THREE.TubeGeometry(innerCurve, 20, 0.062, 10, false));
+      innerGeo.scale(1, 0.72, 1.2);
+      const innerMesh = new THREE.Mesh(innerGeo, silkMat);
+      loopPivot.add(innerMesh);
+
+      bowLoops.push({ pivot: loopPivot, sign });
+    }
+
+    // Center sculpted silk knot
+    const knotGeo = trackGeo(new THREE.SphereGeometry(0.18, 22, 16));
+    knotGeo.scale(1.22, 0.84, 1.08);
+    const knot = new THREE.Mesh(knotGeo, silkKnotMat);
+    knot.position.y = 0.09;
     bowGroup.add(knot);
 
-    // Gift Tag
+    // 2 loose animated silk ribbon tails draped toward the front corners (pull outward & lengthen in Phase A!)
+    const ribbonTails = [-1, 1].map((sign) => {
+      const segs = 22;
+      const tailPts = [
+        new THREE.Vector3(sign * 0.05, 0.06, 0.08),
+        new THREE.Vector3(sign * 0.22, 0.04, 0.42),
+        new THREE.Vector3(sign * 0.40, 0.01, 0.80),
+        new THREE.Vector3(sign * 0.50, -0.03, 1.07),
+        new THREE.Vector3(sign * 0.55, -0.34, 1.12),
+      ];
+      const curve = new THREE.CatmullRomCurve3(tailPts, false, 'catmullrom', 0.2);
+      const pts = curve.getPoints(segs);
+      const verts = [];
+      const uvs = [];
+      const indices = [];
+      const uVals = [];
+      const sideVec = new THREE.Vector3(0.92, 0, -sign * 0.38).normalize();
+      const hw = 0.11;
+
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const p = pts[i];
+        // Slight graceful fishtail taper at very end
+        const taper = u > 0.86 ? 1 - (u - 0.86) * 1.4 : 1;
+        const l = p.clone().addScaledVector(sideVec, -hw * taper);
+        const r = p.clone().addScaledVector(sideVec, hw * taper);
+        verts.push(l.x, l.y, l.z, r.x, r.y, r.z);
+        uvs.push(0, u * 3.0, 1, u * 3.0);
+        uVals.push(u, u);
+        if (i < segs) {
+          const a = i * 2;
+          indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+      }
+
+      const geo = trackGeo(new THREE.BufferGeometry());
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+
+      const mesh = new THREE.Mesh(geo, silkMat);
+      bowGroup.add(mesh);
+
+      return {
+        mesh,
+        geo,
+        basePos: new Float32Array(verts),
+        uVals: new Float32Array(uVals),
+        sign,
+        dir: new THREE.Vector3(sign * 0.48, 0.04, 0.88).normalize(),
+      };
+    });
+
+    // Hanging Gift Tag (Three Kings attribution, fades away gently with the untied ribbon)
     const tagPivot = new THREE.Group();
     tagPivot.position.set(0.32, 0.06, 0.42);
     bowGroup.add(tagPivot);
@@ -1871,17 +2680,21 @@ export function createGift3DEngine(containerEl) {
       new THREE.Vector3(0.18, -0.04, 0.52),
       new THREE.Vector3(0.32, -0.18, 0.78),
     ]);
-    tagPivot.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(cordCurve, 16, 0.016, 6, false)), goldSolidMat));
+    tagPivot.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(cordCurve, 16, 0.016, 6, false)), silkKnotMat));
 
     const tagMatFront = trackMat(new THREE.MeshStandardMaterial({
       map: tagTex,
       roughness: 0.46,
       metalness: 0.08,
+      transparent: true,
+      opacity: 1,
     }));
     const tagMatEdge = trackMat(new THREE.MeshStandardMaterial({
       color: 0xc99330,
       roughness: 0.35,
       metalness: 0.75,
+      transparent: true,
+      opacity: 1,
     }));
     const tagMesh = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(0.96, 0.56, 0.028)),
@@ -1902,7 +2715,16 @@ export function createGift3DEngine(containerEl) {
       boxH,
       lidGroup,
       ribbonGroup,
+      bowGroup,
+      bowLoops,
+      knot,
+      ribbonTails,
+      wrapStrips,
+      silkMat,
+      silkKnotMat,
       tagPivot,
+      tagMatFront,
+      tagMatEdge,
       seamMat,
       hitTargets: [hitSphere, bodyMesh, lidMesh, tagMesh],
       repaintFonts: () => {
@@ -1913,7 +2735,7 @@ export function createGift3DEngine(containerEl) {
   }
 
   // =========================================================================
-  // BUILDER 2: Mirrored Obsidian Box 2 with 3 Edge-Mounted 90-Degree Seals
+  // BUILDER 2: Mirrored Obsidian Box 2 with 4 Luminous L-Shaped Edge Tapes
   // =========================================================================
 
   function buildBox2() {
@@ -1921,8 +2743,10 @@ export function createGift3DEngine(containerEl) {
 
     const mirrorTex = createMirroredObsidianTexture();
     trackTex(mirrorTex);
-    const goldTex = createGoldRibbonTexture();
-    trackTex(goldTex);
+    const tapeTex = createEdgeTapeTexture();
+    trackTex(tapeTex);
+    const auraTex = createTapeAuraTexture();
+    trackTex(auraTex);
 
     const obsidianMat = trackMat(new THREE.MeshStandardMaterial({
       map: mirrorTex,
@@ -1938,15 +2762,6 @@ export function createGift3DEngine(containerEl) {
       roughness: 0.2,
       metalness: 0.95,
       envMapIntensity: 1.65,
-    }));
-
-    const sealStrapMat = trackMat(new THREE.MeshStandardMaterial({
-      map: goldTex,
-      color: 0xffe49e,
-      roughness: 0.22,
-      metalness: 0.86,
-      emissive: new THREE.Color(0x1f6294),
-      emissiveIntensity: 0.38,
     }));
 
     const SIZE = BOX2_SIZE;
@@ -2043,59 +2858,87 @@ export function createGift3DEngine(containerEl) {
       }
     }
 
-    // 3 EDGE-MOUNTED 90-DEGREE SECURITY SEALS on 3 DIFFERENT edges of the lid seam!
-    // Each seal lives in local edge space where:
-    //   +Y is straight up out of the top face,
-    //   +Z is straight out of the vertical side face,
-    //   the 90-degree edge ridge runs along local X at (y=0, z=0).
-    // Rotating around Y places it identically on front-top, right-top, or back-top edge!
-    const EDGE_OFFSET = HALF + 0.056; // Hugs directly outside the 0.0475 gold edge trim
-    const STRAP_W = 0.28;
-    const STRAP_LEN = 0.44;
-    const STRAP_T = 0.028;
+    // 4 LUMINOUS L-SHAPED SECURITY EDGE TAPES — ONE ON EVERY TOP EDGE!
+    // Zero round medallions, zero numbers, pure futuristic glowing tape strips.
+    // Local edge space: +Y is normal to top lid face, +Z is normal to vertical side wall,
+    // and the 90-degree crease runs cleanly along local X at (y=0, z=0).
+    const EDGE_OFFSET = HALF + 0.056; // Hugs flush over the 0.0475 gold edge trim
+    const STRAP_W = 0.24;
+    const STRAP_LEN = 0.56;
+    const SEG_U = 14;
 
-    const topLegGeo = trackGeo(new THREE.BoxGeometry(STRAP_W, STRAP_T, STRAP_LEN));
-    const sideLegGeo = trackGeo(new THREE.BoxGeometry(STRAP_W, STRAP_LEN, STRAP_T));
-    const bendGeo = trackGeo(new THREE.CylinderGeometry(0.036, 0.036, STRAP_W + 0.012, 14));
-    bendGeo.rotateZ(Math.PI / 2);
+    // Helper: creates a segmented ribbon strip anchored at the 90-deg crease (u=0)
+    // stretching along `axisDir` ('top' -> -Z, 'side' -> -Y) so we can smoothly curl it off!
+    function createTapeLegGeo(width, length, segs, isTop) {
+      const verts = [];
+      const uvs = [];
+      const indices = [];
+      const hw = width / 2;
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const d = u * length;
+        if (isTop) {
+          verts.push(-hw, 0.008, -d, hw, 0.008, -d);
+        } else {
+          verts.push(-hw, -d, 0.008, hw, -d, 0.008);
+        }
+        uvs.push(0, u, 1, u);
+        if (i < segs) {
+          const a = i * 2;
+          indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+        }
+      }
+      const geo = trackGeo(new THREE.BufferGeometry());
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return { geo, basePos: new Float32Array(verts) };
+    }
 
-    const medallionGeo = trackGeo(new THREE.CylinderGeometry(0.21, 0.22, 0.055, 28));
-    medallionGeo.rotateX(Math.PI / 2);
-    const badgeFaceGeo = trackGeo(new THREE.CircleGeometry(0.195, 32));
-    const ringGeo = trackGeo(new THREE.RingGeometry(0.22, 0.255, 32));
-    const hitGeo = trackGeo(new THREE.SphereGeometry(0.49, 12, 12));
+    const creaseBarGeo = trackGeo(new THREE.CylinderGeometry(0.017, 0.017, STRAP_W + 0.016, 12));
+    creaseBarGeo.rotateZ(Math.PI / 2);
+
+    // Soft feathered Gaussian glow planes (reach exact 0-alpha at all 4 borders!)
+    const auraTopGeo = trackGeo(new THREE.PlaneGeometry(STRAP_W + 0.24, STRAP_LEN + 0.16));
+    auraTopGeo.rotateX(-Math.PI / 2);
+    const auraSideGeo = trackGeo(new THREE.PlaneGeometry(STRAP_W + 0.24, STRAP_LEN + 0.16));
+    const creaseGlowGeo = trackGeo(new THREE.PlaneGeometry(STRAP_W + 0.26, 0.22));
+    creaseGlowGeo.rotateX(-Math.PI / 4);
+
+    // Generous invisible L-shaped raycast hitbox along both legs of each top edge
+    const hitTopGeo = trackGeo(new THREE.BoxGeometry(0.62, 0.28, 0.72));
+    const hitSideGeo = trackGeo(new THREE.BoxGeometry(0.62, 0.72, 0.28));
     const hitMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
 
-    const sideGoldMat = trackMat(new THREE.MeshStandardMaterial({
-      color: 0xffd166,
-      roughness: 0.2,
-      metalness: 0.9,
-    }));
-
     const edgeConfigs = [
-      // Seal 1: Front-Top Edge (straddling top face & front face)
+      // Tape 0: Front-Top Edge
       {
         id: 0,
-        label: '1',
         pos: new THREE.Vector3(0, EDGE_OFFSET, EDGE_OFFSET),
         rotY: 0,
         burstDir: new THREE.Vector3(0, 1, 1).normalize(),
       },
-      // Seal 2: Right-Top Edge (straddling top face & right face)
+      // Tape 1: Right-Top Edge
       {
         id: 1,
-        label: '2',
         pos: new THREE.Vector3(EDGE_OFFSET, EDGE_OFFSET, 0),
         rotY: Math.PI / 2,
         burstDir: new THREE.Vector3(1, 1, 0).normalize(),
       },
-      // Seal 3: Back-Left Top Edge (straddling top face & back face)
+      // Tape 2: Back-Top Edge
       {
         id: 2,
-        label: '3',
-        pos: new THREE.Vector3(-0.22, EDGE_OFFSET, -EDGE_OFFSET),
+        pos: new THREE.Vector3(0, EDGE_OFFSET, -EDGE_OFFSET),
         rotY: Math.PI,
-        burstDir: new THREE.Vector3(-0.25, 1, -1).normalize(),
+        burstDir: new THREE.Vector3(0, 1, -1).normalize(),
+      },
+      // Tape 3: Left-Top Edge
+      {
+        id: 3,
+        pos: new THREE.Vector3(-EDGE_OFFSET, EDGE_OFFSET, 0),
+        rotY: -Math.PI / 2,
+        burstDir: new THREE.Vector3(-1, 1, 0).normalize(),
       },
     ];
 
@@ -2108,81 +2951,99 @@ export function createGift3DEngine(containerEl) {
       anchor.rotation.y = cfg.rotY;
       group.add(anchor);
 
-      const badgeTex = trackTex(createSealMedallionTexture(cfg.label));
-      const faceMat = trackMat(new THREE.MeshStandardMaterial({
-        map: badgeTex,
-        emissive: new THREE.Color(0x52caff),
-        emissiveIntensity: 0.42,
-        roughness: 0.22,
-        metalness: 0.35,
+      // Unique materials per tape: rich jewel-like metallic cyan-gold, zero ACES white blowout!
+      const tapeMat = trackMat(new THREE.MeshStandardMaterial({
+        map: tapeTex,
+        color: 0xe6f4ff,
+        emissive: new THREE.Color(0x1b8ac2),
+        emissiveIntensity: 0.26,
+        roughness: 0.24,
+        metalness: 0.72,
+        envMapIntensity: 1.25,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.99,
       }));
 
-      // Top half (lifts up & back when seal splits!)
-      const topHalf = new THREE.Group();
-      anchor.add(topHalf);
-      const topLeg = new THREE.Mesh(topLegGeo, sealStrapMat);
-      topLeg.position.set(0, 0, -STRAP_LEN / 2);
-      topHalf.add(topLeg);
-      const bendHalfTop = new THREE.Mesh(bendGeo, goldMat);
-      bendHalfTop.position.set(0, 0.008, -0.008);
-      topHalf.add(bendHalfTop);
-
-      // Side half (snaps out & down when seal splits!)
-      const sideHalf = new THREE.Group();
-      anchor.add(sideHalf);
-      const sideLeg = new THREE.Mesh(sideLegGeo, sealStrapMat);
-      sideLeg.position.set(0, -STRAP_LEN / 2, 0);
-      sideHalf.add(sideLeg);
-      const bendHalfSide = new THREE.Mesh(bendGeo, goldMat);
-      bendHalfSide.position.set(0, -0.008, 0.008);
-      sideHalf.add(bendHalfSide);
-
-      // Sleek embossed circular medallion mounted RIGHT ON THE 45-DEGREE EDGE BEVEL!
-      const medPivot = new THREE.Group();
-      medPivot.position.set(0, 0.03, 0.03);
-      medPivot.rotation.x = -Math.PI / 4; // faces cleanly diagonally up-and-out!
-      anchor.add(medPivot);
-
-      const medallion = new THREE.Mesh(medallionGeo, sideGoldMat);
-      medPivot.add(medallion);
-
-      const badgeFront = new THREE.Mesh(badgeFaceGeo, faceMat);
-      badgeFront.position.z = 0.032;
-      medPivot.add(badgeFront);
-
-      const badgeBack = new THREE.Mesh(badgeFaceGeo, faceMat);
-      badgeBack.rotation.y = Math.PI;
-      badgeBack.position.z = -0.032;
-      medPivot.add(badgeBack);
-
-      // Subtle glowing halo hugging the edge medallion
-      const pulseMat = trackMat(new THREE.MeshBasicMaterial({
-        color: 0x74dcff,
+      const creaseMat = trackMat(new THREE.MeshStandardMaterial({
+        color: 0xf4cf76,
+        emissive: new THREE.Color(0x52c8ff),
+        emissiveIntensity: 0.35,
+        roughness: 0.22,
+        metalness: 0.85,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.96,
+      }));
+
+      const auraMat = trackMat(new THREE.MeshBasicMaterial({
+        map: auraTex,
+        color: 0x4fd2ff,
+        transparent: true,
+        opacity: 0.28,
         side: THREE.DoubleSide,
         depthWrite: false,
+        blending: THREE.AdditiveBlending,
       }));
-      const pulseRing = new THREE.Mesh(ringGeo, pulseMat);
-      pulseRing.position.z = 0.034;
-      medPivot.add(pulseRing);
 
-      // Generous invisible raycast hitbox centered directly on the edge seal
-      const hit = new THREE.Mesh(hitGeo, hitMat);
-      hit.position.set(0, 0.03, 0.03);
-      hit.userData.sealIndex = cfg.id;
-      anchor.add(hit);
-      hitTargets.push(hit);
+      // Top leg hugging the top lid face (peels upward & curls back across the lid!)
+      const topLegData = createTapeLegGeo(STRAP_W, STRAP_LEN, SEG_U, true);
+      const topHalf = new THREE.Group();
+      anchor.add(topHalf);
+      const topLegMesh = new THREE.Mesh(topLegData.geo, tapeMat);
+      topHalf.add(topLegMesh);
+
+      const auraTop = new THREE.Mesh(auraTopGeo, auraMat);
+      auraTop.position.set(0, 0.016, -STRAP_LEN * 0.48);
+      topHalf.add(auraTop);
+
+      // Side leg descending down the cube wall (peels outward & curls downward!)
+      const sideLegData = createTapeLegGeo(STRAP_W, STRAP_LEN, SEG_U, false);
+      const sideHalf = new THREE.Group();
+      anchor.add(sideHalf);
+      const sideLegMesh = new THREE.Mesh(sideLegData.geo, tapeMat);
+      sideHalf.add(sideLegMesh);
+
+      const auraSide = new THREE.Mesh(auraSideGeo, auraMat);
+      auraSide.position.set(0, -STRAP_LEN * 0.48, 0.016);
+      sideHalf.add(auraSide);
+
+      // Luminous 90-degree crease seal ridge + soft feathered diagonal glow halo
+      const creaseBar = new THREE.Mesh(creaseBarGeo, creaseMat);
+      creaseBar.position.set(0, 0.008, 0.008);
+      anchor.add(creaseBar);
+
+      const creaseGlow = new THREE.Mesh(creaseGlowGeo, auraMat);
+      creaseGlow.position.set(0, 0.022, 0.022);
+      anchor.add(creaseGlow);
+
+      // Generous invisible L-shaped hitboxes so tapping either leg on mobile or desktop is effortless
+      const hitTop = new THREE.Mesh(hitTopGeo, hitMat);
+      hitTop.position.set(0, 0.04, -STRAP_LEN * 0.45);
+      hitTop.userData.sealIndex = cfg.id;
+      anchor.add(hitTop);
+
+      const hitSide = new THREE.Mesh(hitSideGeo, hitMat);
+      hitSide.position.set(0, -STRAP_LEN * 0.45, 0.04);
+      hitSide.userData.sealIndex = cfg.id;
+      anchor.add(hitSide);
+
+      hitTargets.push(hitTop, hitSide);
 
       seals.push({
         cfg,
         anchor,
         topHalf,
         sideHalf,
-        medPivot,
-        pulseRing,
-        pulseMat,
-        hit,
+        topLegData,
+        sideLegData,
+        creaseBar,
+        creaseGlow,
+        auraTop,
+        auraSide,
+        tapeMat,
+        creaseMat,
+        auraMat,
+        hits: [hitTop, hitSide],
         broken: false,
         breakT: 0,
       });
@@ -2210,9 +3071,9 @@ export function createGift3DEngine(containerEl) {
       map: ivoryTex.map,
       bumpMap: ivoryTex.bumpMap,
       bumpScale: 0.014,
-      roughness: 0.54,
-      metalness: 0.05,
-      envMapIntensity: 0.72,
+      roughness: 0.72,
+      metalness: 0.02,
+      envMapIntensity: 0.42,
     }));
 
     const liningMat = trackMat(new THREE.MeshStandardMaterial({
@@ -2232,9 +3093,9 @@ export function createGift3DEngine(containerEl) {
 
     const waxMatFront = trackMat(new THREE.MeshStandardMaterial({
       map: waxTex,
-      roughness: 0.26,
-      metalness: 0.14,
-      envMapIntensity: 1.15,
+      roughness: 0.36,
+      metalness: 0.10,
+      envMapIntensity: 0.75,
     }));
 
     const waxMatSide = trackMat(new THREE.MeshStandardMaterial({
@@ -2537,7 +3398,7 @@ export function createGift3DEngine(containerEl) {
 
     function createFaceSurface(variant) {
       const underCanvas = createCanvas(TEX_W, TEX_H);
-      if (variant === 'back') paintBackUnderCanvas(underCanvas);
+      if (variant === 'back') paintBackUnderCanvas(underCanvas, profile);
       else paintFrontUnderCanvas(underCanvas);
 
       const foilCanvas = createCanvas(TEX_W, TEX_H);
@@ -2611,7 +3472,7 @@ export function createGift3DEngine(containerEl) {
       };
 
       const repaintFonts = () => {
-        if (variant === 'back') paintBackUnderCanvas(underCanvas);
+        if (variant === 'back') paintBackUnderCanvas(underCanvas, profile);
         else paintFrontUnderCanvas(underCanvas);
         if (!touched) {
           paintScratchFoilCanvas(foilCtx, TEX_W, TEX_H, variant, profile);
@@ -2753,6 +3614,7 @@ export function createGift3DEngine(containerEl) {
     let box1Step = 0;
     let ribbonsFlying = false;
     let ribbonT = 0;
+    let ribbonDustTimer = 0;
     let box1ShakeT = 0;
     let lidT = 0;
 
@@ -2895,11 +3757,14 @@ export function createGift3DEngine(containerEl) {
         box1Step = 1;
         ribbonsFlying = true;
         ribbonT = 0;
-        spawnBurst(new THREE.Vector3(0, 1.15, 0), {
-          count: 52,
-          colors: [0xffe796, 0xffc64b, 0xffffff, 0xff8ea2],
-          speed: 3.1,
-          upBias: 1.7,
+        ribbonDustTimer = 0;
+        spawnBurst(new THREE.Vector3(0, 1.18, 0.25), {
+          count: 34,
+          colors: [0xffe796, 0xffc64b, 0xffffff],
+          speed: 2.2,
+          upBias: 1.25,
+          life: 0.95,
+          spread: 0.35,
         });
         onSfx?.('ribbon');
       } else if (box1Step === 1) {
@@ -2942,23 +3807,26 @@ export function createGift3DEngine(containerEl) {
       onUserInteract?.();
       sealObj.broken = true;
       sealObj.breakT = 0;
-      if (sealObj.hit) sealObj.hit.visible = false;
+      if (sealObj.hits) {
+        for (const h of sealObj.hits) h.visible = false;
+      }
       box2Broken++;
 
       // Short tactile shake impulse ONLY — NEVER modifies orbit.targetX / orbit.targetY!
-      box2ShakeT = 0.30;
+      box2ShakeT = 0.24;
 
       const wp = new THREE.Vector3();
-      sealObj.medPivot.getWorldPosition(wp);
+      sealObj.creaseBar.getWorldPosition(wp);
       spawnBurst(wp, {
-        count: 48,
-        colors: [0x6fd8ff, 0xffe48e, 0xffffff],
-        speed: 3.1,
-        upBias: 1.0,
-        life: 1.0,
+        count: 54,
+        colors: [0x6ce2ff, 0xffe48e, 0xffffff, 0x4bc8ff],
+        speed: 3.2,
+        upBias: 1.15,
+        life: 1.05,
+        spread: 0.22,
       });
 
-      if (box2Broken < 3) {
+      if (box2Broken < 4) {
         onSfx?.('seal');
       } else {
         phase = 'trans_b2_env';
@@ -2968,7 +3836,7 @@ export function createGift3DEngine(containerEl) {
         box2Fader = createGroupFader(box2.group, new Set([env.group]));
 
         spawnBurst(new THREE.Vector3(0, 0.35, 0), {
-          count: 105,
+          count: 112,
           colors: [0xffe58c, 0x74d1ff, 0xffffff, 0xffc64b],
           speed: 4.3,
           upBias: 1.9,
@@ -3286,44 +4154,83 @@ export function createGift3DEngine(containerEl) {
     }
 
     function update(dt, t) {
-      // Animate pulsing edge seals while Box 2 is inside Box 1 or active
+      // Animate pulsing celestial-cyan / gold feathered glow along intact Box 2 edge tapes (NO disks, NO numbers!)
       if (phase === 'box1' || phase === 'trans_b1_b2' || phase === 'box2') {
         for (let i = 0; i < box2.seals.length; i++) {
           const s = box2.seals[i];
           if (!s.broken) {
-            const p = (Math.sin(t * 4.2 + i * 1.4) + 1) * 0.5;
-            s.pulseRing.scale.setScalar(1 + p * 0.18);
-            s.pulseMat.opacity = 0.65 - p * 0.52;
+            const wave = (Math.sin(t * 3.4 + i * 1.15) + 1) * 0.5;
+            s.tapeMat.emissiveIntensity = 0.20 + wave * 0.18;
+            s.auraMat.opacity = 0.14 + wave * 0.16;
+            // Subtle celestial-cyan <-> warm champagne shimmer
+            s.auraMat.color.setHex(0x4fd2ff).lerp(new THREE.Color(0xffd978), wave * 0.40);
+            s.creaseMat.emissiveIntensity = 0.22 + wave * 0.26;
+            const pulseS = 0.94 + wave * 0.14;
+            s.creaseGlow.scale.set(pulseS, pulseS, 1);
           }
         }
       }
 
-      // Split & fly Box 2 edge seal halves apart!
+      // Tear & peel Box 2 edge tapes cleanly right along the 90-degree crease!
       if (phase === 'box2' || phase === 'trans_b2_env') {
         for (const s of box2.seals) {
           if (!s.broken || !s.anchor.visible) continue;
           s.breakT += dt;
-          const p = clamp(s.breakT / 0.62, 0, 1);
+          const p = clamp(s.breakT / 0.72, 0, 1);
           const e = easeOutCubic(p);
 
-          // Top strap flies up & back
-          s.topHalf.position.set(0, e * 0.95, -e * 0.85);
-          s.topHalf.rotation.x = -e * 3.1;
-          s.topHalf.rotation.z = e * 1.4;
+          // Fade crease bar immediately & fade aura softly
+          s.creaseMat.opacity = Math.max(0, 1 - p * 4.5);
+          s.creaseBar.scale.setScalar(Math.max(0.01, 1 - p * 2.2));
+          s.creaseGlow.scale.setScalar(1 + e * 0.55);
+          s.auraMat.opacity = Math.max(0, (1 - p * 1.8) * 0.26);
+          s.tapeMat.opacity = Math.max(0, 1 - Math.pow(Math.max(0, (p - 0.25) / 0.75), 1.4));
+          s.tapeMat.emissiveIntensity = 0.42 * (1 - p * 0.65);
 
-          // Side strap flies outward & down
-          s.sideHalf.position.set(0, -e * 0.72, e * 1.15);
-          s.sideHalf.rotation.x = e * 3.4;
-          s.sideHalf.rotation.z = -e * 1.2;
+          // Vertex-curl TOP leg upward & backward across the lid
+          const tPos = s.topLegData.geo.attributes.position;
+          const tBase = s.topLegData.basePos;
+          const tCount = tPos.count;
+          for (let vi = 0; vi < tCount; vi++) {
+            const bi = vi * 3;
+            const bx = tBase[bi];
+            const by = tBase[bi + 1];
+            const bz = tBase[bi + 2]; // 0 at crease -> -0.56 at tail
+            const u = clamp(-bz / 0.56, 0, 1);
+            // Peel starts right at the torn crease (u=0) and sweeps back toward u=1
+            const peel = clamp((e * 1.45 - u * 0.45), 0, 1);
+            const curlAngle = peel * peel * 2.35;
+            const wave = Math.sin(u * 6.5 - p * 9.0) * 0.025 * peel;
+            const ny = by + peel * (0.14 + Math.sin(curlAngle) * 0.30 * (1 - u * 0.45)) + wave;
+            const nz = bz - peel * (0.16 + (1 - Math.cos(curlAngle)) * 0.24);
+            tPos.array[bi] = bx;
+            tPos.array[bi + 1] = ny;
+            tPos.array[bi + 2] = nz;
+          }
+          tPos.needsUpdate = true;
+          s.topLegData.geo.computeVertexNormals();
 
-          // Medallion pops diagonally outward & spins off
-          s.medPivot.position.set(0, 0.03 + e * 1.15, 0.03 + e * 1.25);
-          s.medPivot.rotation.z = e * 5.2;
-          s.medPivot.scale.setScalar(Math.max(0.01, 1 - p * 0.92));
-
-          s.topHalf.scale.setScalar(Math.max(0.01, 1 - p * 0.85));
-          s.sideHalf.scale.setScalar(Math.max(0.01, 1 - p * 0.85));
-          s.pulseRing.visible = false;
+          // Vertex-curl SIDE leg outward & downward off the wall
+          const sPos = s.sideLegData.geo.attributes.position;
+          const sBase = s.sideLegData.basePos;
+          const sCount = sPos.count;
+          for (let vi = 0; vi < sCount; vi++) {
+            const bi = vi * 3;
+            const bx = sBase[bi];
+            const by = sBase[bi + 1]; // 0 at crease -> -0.56 at bottom
+            const bz = sBase[bi + 2];
+            const u = clamp(-by / 0.56, 0, 1);
+            const peel = clamp((e * 1.45 - u * 0.45), 0, 1);
+            const curlAngle = peel * peel * 2.4;
+            const wave = Math.cos(u * 6.2 - p * 9.0) * 0.025 * peel;
+            const ny = by - peel * (0.28 + (1 - Math.cos(curlAngle)) * 0.26);
+            const nz = bz + peel * (0.12 + Math.sin(curlAngle) * 0.32 * (1 - u * 0.4)) + wave;
+            sPos.array[bi] = bx;
+            sPos.array[bi + 1] = ny;
+            sPos.array[bi + 2] = nz;
+          }
+          sPos.needsUpdate = true;
+          s.sideLegData.geo.computeVertexNormals();
 
           if (p >= 1) s.anchor.visible = false;
         }
@@ -3356,13 +4263,139 @@ export function createGift3DEngine(containerEl) {
           box1.tagPivot.rotation.z = Math.sin(t * 2.1) * 0.05;
         } else {
           ribbonT += dt;
-          const p = clamp(ribbonT / 0.95, 0, 1);
-          const e = easeOutCubic(p);
-          box1.ribbonGroup.position.y = e * 4.4;
-          box1.ribbonGroup.rotation.y = e * 3.8;
-          box1.ribbonGroup.rotation.z = e * 0.55;
-          box1.ribbonGroup.scale.setScalar(Math.max(0.01, 1 - p * 0.82));
-          if (p >= 1) box1.ribbonGroup.visible = false;
+          const UNTIE_DUR = 1.18;
+          const p = clamp(ribbonT / UNTIE_DUR, 0, 1);
+
+          // Phase A (0.0 -> 0.45): Invisible fingers pull the 2 tails outward & lengthen them
+          // while the 2 sculpted bow loops shrink & collapse inward into the loosening knot!
+          const pa = easeInOutCubic(clamp(p / 0.45, 0, 1));
+          // Phase B (0.45 -> 1.0): Once untied, wrap-around cross ribbons & tails peel away
+          // with fluid sinusoidal silk-wave undulation, streaming outward & curling downward while fading!
+          const pb = easeInOutCubic(clamp((p - 0.45) / 0.55, 0, 1));
+
+          // 1. Sculpted bow loops collapse inward into the knot
+          const loopScaleX = Math.max(0.01, lerp(1.0, 0.09, pa) * (1 - pb * 0.95));
+          const loopScaleY = Math.max(0.01, lerp(1.0, 0.16, pa) * (1 - pb * 0.95));
+          for (const lp of box1.bowLoops) {
+            lp.pivot.scale.set(loopScaleX, loopScaleY, lerp(1.0, 0.42, pa));
+            lp.pivot.position.y = 0.02 - pa * 0.025 + Math.sin(pa * Math.PI) * 0.04;
+            lp.pivot.rotation.z = lp.sign * (pa * 0.22);
+          }
+
+          // 2. Center knot loosens slightly in Phase A, then softens & lifts/fades in Phase B
+          const knotStretch = 1.0 + Math.sin(pa * Math.PI) * 0.18;
+          box1.knot.scale.set(
+            knotStretch * (1 - pb * 0.55),
+            lerp(1.0, 0.68, pa) * (1 - pb * 0.6),
+            knotStretch * (1 - pb * 0.55),
+          );
+          box1.knot.position.y = 0.09 + pa * 0.025 + pb * 0.32;
+          box1.knot.rotation.y = pa * 0.45 + pb * 0.8;
+          box1.silkKnotMat.opacity = clamp(1 - Math.max(0, (pb - 0.1) / 0.65), 0, 1);
+
+          // 3. The 2 loose ribbon tails pull outward, lengthen & flutter smoothly
+          for (const tail of box1.ribbonTails) {
+            const posAttr = tail.geo.attributes.position;
+            const bp = tail.basePos;
+            for (let vi = 0; vi < posAttr.count; vi++) {
+              const bi = vi * 3;
+              const u = tail.uVals[vi];
+              const bx = bp[bi];
+              const by = bp[bi + 1];
+              const bz = bp[bi + 2];
+
+              // Phase A pull-out & lengthening along tail direction
+              const stretch = pa * (0.36 + u * 0.92);
+              const pullLift = Math.sin(u * Math.PI) * pa * 0.16;
+              const flutterA = Math.sin(u * 6.5 - ribbonT * 10.5 + tail.sign) * 0.055 * pa * u;
+
+              // Phase B graceful streaming outward, sinusoidal silk wave & downward curl
+              const streamOut = pb * (0.55 + u * 1.65);
+              const silkWave = Math.sin(u * 7.8 - ribbonT * 12.0 + tail.sign * 1.3) * (0.14 + u * 0.18) * pb;
+              const droop = pb * pb * (0.28 + u * 1.42);
+              const flareX = tail.sign * pb * (0.25 + u * 0.85);
+
+              posAttr.array[bi] = bx + tail.dir.x * (stretch + streamOut) + flareX + silkWave * 0.65;
+              posAttr.array[bi + 1] = by + pullLift + Math.sin(pb * Math.PI) * 0.24 - droop + flutterA * 0.5 + silkWave * 0.45;
+              posAttr.array[bi + 2] = bz + tail.dir.z * (stretch + streamOut) + flutterA;
+            }
+            posAttr.needsUpdate = true;
+            tail.geo.computeVertexNormals();
+          }
+
+          // 4. The 4 wrap-around cross-ribbons stay hugged in Phase A (slight tension shudder),
+          //    then peel fluidly away from the box faces in Phase B with silk-wave undulation!
+          for (let si = 0; si < box1.wrapStrips.length; si++) {
+            const st = box1.wrapStrips[si];
+            const posAttr = st.geo.attributes.position;
+            const bp = st.basePos;
+            const phaseOff = si * 1.57;
+
+            for (let vi = 0; vi < posAttr.count; vi++) {
+              const bi = vi * 3;
+              const u = st.uVals[vi]; // 0 at knot center -> 1 at box bottom wall
+              const bx = bp[bi];
+              const by = bp[bi + 1];
+              const bz = bp[bi + 2];
+
+              // Tiny anticipatory tug in Phase A near the center knot
+              const tug = pa * (1 - u) * 0.035 * Math.sin(ribbonT * 18.0 + phaseOff);
+
+              // Staggered peel starting from the knot (u=0) flowing outward to the wall end (u=1)
+              const peelLocal = clamp((pb * 1.38 - u * 0.38), 0, 1);
+              const peelE = easeOutCubic(peelLocal);
+              const outDist = peelE * (0.75 + u * 1.45);
+              const wave = Math.sin(u * 8.2 - ribbonT * 11.0 + phaseOff) * (0.14 + u * 0.14) * peelE;
+              const archLift = Math.sin(peelLocal * Math.PI) * (0.52 - u * 0.26);
+              const fallCurl = peelLocal * peelLocal * (0.35 + u * 1.25);
+
+              posAttr.array[bi] = bx + st.outward.x * outDist + st.side.x * wave;
+              posAttr.array[bi + 1] = by + tug + archLift - fallCurl + Math.cos(u * 7.0 - ribbonT * 9.5 + phaseOff) * 0.07 * peelE;
+              posAttr.array[bi + 2] = bz + st.outward.z * outDist + st.side.z * wave;
+            }
+            posAttr.needsUpdate = true;
+            st.geo.computeVertexNormals();
+          }
+
+          // 5. Shimmering silk fade-out during Phase B
+          const silkAlpha = pb <= 0.22 ? 1 : clamp(1 - (pb - 0.22) / 0.78, 0, 1);
+          box1.silkMat.opacity = silkAlpha;
+
+          // 6. Hanging Three Kings gift tag clears forward in +Z immediately on Tap 1
+          //    so the right ribbon tail never clips through the tag face, then drifts away & fades!
+          const tagClear = easeOutCubic(clamp(p / 0.24, 0, 1));
+          const tagDrift = easeInOutCubic(clamp((p - 0.16) / 0.84, 0, 1));
+          box1.tagPivot.position.set(
+            0.32 + tagClear * 0.28 + tagDrift * 1.45,
+            0.06 + tagClear * 0.08 + Math.sin(tagDrift * Math.PI) * 0.30 - tagDrift * 1.32,
+            0.42 + tagClear * 0.42 + tagDrift * 0.88,
+          );
+          box1.tagPivot.rotation.set(tagDrift * 0.75, tagClear * 0.18 + tagDrift * 1.05, Math.sin(t * 2.1) * 0.05 + tagDrift * 0.62);
+          const tagAlpha = clamp(1 - Math.max(0, (p - 0.42) / 0.56), 0, 1);
+          box1.tagMatFront.opacity = tagAlpha;
+          box1.tagMatEdge.opacity = tagAlpha;
+
+          // 7. Continuous delicate gold dust motes trailing off the untying silk
+          ribbonDustTimer += dt;
+          if (p > 0.12 && p < 0.88 && ribbonDustTimer >= 0.075) {
+            ribbonDustTimer = 0;
+            const ang = Math.random() * TWO_PI;
+            const rad = 0.2 + pb * 1.45;
+            spawnBurst(new THREE.Vector3(Math.cos(ang) * rad, 1.05 - pb * 0.5, Math.sin(ang) * rad), {
+              count: 6,
+              colors: [0xfff2c2, 0xffd268, 0xffffff],
+              speed: 1.35,
+              upBias: 0.45,
+              gravity: 1.4,
+              life: 0.78,
+              spread: 0.35,
+            });
+          }
+
+          if (p >= 1) {
+            box1.ribbonGroup.visible = false;
+            box1.tagPivot.visible = false;
+          }
         }
 
         box2.group.rotation.y = t * 0.52;
