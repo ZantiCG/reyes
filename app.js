@@ -8,46 +8,49 @@ const PROFILES = {
   g: {
     key: 'g',
     name: 'Gabi',
-    holder: 'GABI',
+    fullName: 'Gabriel',
+    holder: 'GABRIEL',
     king: 'Gaspar',
     initial: 'G',
-    introTitle: 'Hola, Gabi.',
-    introSubtitle: 'Tu Rey favorito (Gaspar) ha preparado tu resumen… y una misión secreta.',
-    wrappedKicker: 'INFORME CONFIDENCIAL DE GASPAR',
-    wrappedQuote: 'Gaspar revisó todo tu año y dice que te mereces una noche legendaria… pero primero tendrás que abrirlo 😏',
+    introTitle: 'Regalo para Gabriel',
+    introSubtitle: 'SS. MM. los Reyes Magos de Oriente',
+    introKingNote: 'Firmado personalmente por Gaspar',
+    behaviorSubtitle: 'Consultando el libro real de Gaspar...',
+    behaviorVerdict: '92% · ¡Aprobado con nota! Casi perfecto… Gaspar aprueba este regalo 😏',
     box2Msg: 'Gaspar dice que lo bueno se hace esperar 😏',
     envMsg: 'Tranquilo Gabi, aquí dentro ya viene lo gordo...',
-    trollText: 'Te la coló Gaspar… Aquí no hay nada 😂 Prueba a darle la vuelta a la tarjeta 🔄',
     dedication: 'Gaspar sabía exactamente lo que querías. ¡Nos vamos entre CIELOS en el Movistar Arena!',
   },
   ga: {
     key: 'ga',
     name: 'Gabriela',
+    fullName: 'Gabriela',
     holder: 'GABRIELA',
     king: 'Gaspar',
     initial: 'G',
-    introTitle: 'Hola, Gabriela.',
-    introSubtitle: 'Gaspar ha preparado tu resumen del año… y una misión secreta.',
-    wrappedKicker: 'INFORME CONFIDENCIAL DE GASPAR',
-    wrappedQuote: 'Gaspar revisó tu año y decidió que te mereces una noche inolvidable… pero primero toca jugar un poco 😏',
+    introTitle: 'Regalo para Gabriela',
+    introSubtitle: 'SS. MM. los Reyes Magos de Oriente',
+    introKingNote: 'Firmado personalmente por Gaspar',
+    behaviorSubtitle: 'Consultando el libro real de Gaspar...',
+    behaviorVerdict: '92% · ¡Aprobado con nota! Gaspar tiene algo muy especial para ti 😏',
     box2Msg: 'Gaspar dice que lo bueno se hace esperar 😏',
     envMsg: 'Tranquila Gabriela, aquí dentro ya viene lo bueno...',
-    trollText: 'Te la coló Gaspar… Aquí no hay nada 😂 Prueba a darle la vuelta a la tarjeta 🔄',
     dedication: 'Gaspar reservó tu sitio para vivir entre CIELOS en directo. ¡A disfrutarlo en Madrid!',
   },
   s: {
     key: 's',
     name: 'Santi',
+    fullName: 'Santiago',
     holder: 'SANTIAGO',
     king: 'Melchor',
     initial: 'M',
-    introTitle: 'Hola, Santi.',
-    introSubtitle: 'Melchor ha preparado tu resumen del año… y una misión secreta.',
-    wrappedKicker: 'INFORME CONFIDENCIAL DE MELCHOR',
-    wrappedQuote: 'Melchor revisó tu año y lo tuvo clarísimo: una noche así no te la podías perder… pero primero pasa la prueba 😏',
+    introTitle: 'Regalo para Santiago',
+    introSubtitle: 'SS. MM. los Reyes Magos de Oriente',
+    introKingNote: 'Firmado personalmente por Melchor',
+    behaviorSubtitle: 'Consultando el libro real de Melchor...',
+    behaviorVerdict: '92% · ¡Aprobado con nota! Melchor lo tiene clarísimo este año 😏',
     box2Msg: 'Melchor dice que lo bueno se hace esperar 😏',
     envMsg: 'Tranquilo Santi, aquí dentro ya viene lo bueno...',
-    trollText: 'Te la coló Melchor… Aquí no hay nada 😂 Prueba a darle la vuelta a la tarjeta 🔄',
     dedication: 'Melchor lo tenía clarísimo: esta noche entre CIELOS en Madrid va a ser histórica. ¡Nos vemos allí!',
   },
 };
@@ -55,6 +58,7 @@ const PROFILES = {
 const PROFILE_ALIASES = {
   g: 'g',
   gabi: 'g',
+  gabriel: 'g',
   ga: 'ga',
   gabriela: 'ga',
   s: 's',
@@ -62,24 +66,14 @@ const PROFILE_ALIASES = {
   santiago: 's',
 };
 
-const CHAPTER_IDS = [
+const CHAPTERS = [
   'ch-intro',
-  'ch-wrapped',
+  'ch-behavior',
   'ch-box1',
   'ch-box2',
   'ch-envelope',
   'ch-scratch',
   'ch-ticket',
-];
-
-const CHAPTER_PILLS = [
-  '01 / 07 · REYES 2027',
-  '02 / 07 · TU RESUMEN',
-  '03 / 07 · LA CAJA 3D',
-  '04 / 07 · PLOT TWIST #1',
-  '05 / 07 · PLOT TWIST #2',
-  '06 / 07 · RASCA Y GANA',
-  '07 / 07 · PASS VIP',
 ];
 
 const DEFAULT_TEXTS = {
@@ -91,15 +85,16 @@ const DEFAULT_TEXTS = {
   envAction: '💌 Romper sello de cera',
   envActionPull: '✨ Sacar tarjeta',
   scratchInstruction: 'Rasca la zona dorada con el dedo 👇',
-  scratchFrontDone: '¡Mira eso! Dale la vuelta a la tarjeta 🔄',
-  scratchBackStart: 'Ahora sí… rasca la cara de atrás 👀',
+  scratchFrontDone: 'Cara incorrecta… dale la vuelta a la tarjeta 🔄',
+  scratchBackStart: 'Ahora sí… rasca esta cara 👀',
+  scratchActionFront: '✨ Rascar',
+  scratchActionBack: '✨ Rascar Cara B',
   cdNote: 'Domingo 21 de marzo de 2027 · 20:30 h · Movistar Arena',
 };
 
 const CONCERT_TARGET_MS = new Date('2027-03-21T20:30:00+01:00').getTime();
-
-const FRONT_SCRATCH_THRESHOLD = 0.45;
-const BACK_SCRATCH_THRESHOLD = 0.38;
+const BEHAVIOR_TARGET_PCT = 92;
+const BEHAVIOR_DURATION_MS = 1900;
 
 /* =========================================================================
  * 2. Helpers
@@ -146,53 +141,48 @@ const profile = resolveProfile();
  * ========================================================================= */
 const dom = {
   body: document.body,
-  storyProgress: $('story-progress'),
-  chapterPill: $('chapter-pill'),
   btnSound: $('btn-sound'),
   viewport3d: $('viewport-3d'),
   confettiCanvas: $('confetti-canvas'),
 
-  // Cap 0
+  // Cap 0 — Royal Cover
   introTitle: $('intro-title'),
   introSubtitle: $('intro-subtitle'),
+  introKingNote: $('intro-king-note'),
   btnStart: $('btn-start'),
 
-  // Cap 1
-  wrappedKicker: $('wrapped-kicker'),
-  wrappedQuote: $('wrapped-quote'),
-  statDays: $('stat-days'),
-  statScore: $('stat-score'),
-  statNights: $('stat-nights'),
-  btnWrappedNext: $('btn-wrapped-next'),
+  // Cap 1 — Behavior Meter (0% -> 92%)
+  behaviorSubtitle: $('behavior-subtitle'),
+  behaviorPct: $('behavior-pct'),
+  behaviorBar: $('behavior-bar'),
+  meterFill: $('meter-fill'),
+  behaviorVerdict: $('behavior-verdict'),
+  btnBehaviorNext: $('btn-behavior-next'),
 
-  // Cap 2
+  // Cap 2 — Box 1 3D
   box1Dots: $('box1-dots'),
   box1Hint: $('box1-hint'),
   btnBox1Action: $('btn-box1-action'),
 
-  // Cap 3
+  // Cap 3 — Box 2 3D
   box2Msg: $('box2-msg'),
   box2Count: $('box2-count'),
   box2Hint: $('box2-hint'),
   btnBox2Action: $('btn-box2-action'),
 
-  // Cap 4
+  // Cap 4 — Envelope 3D
   envMsg: $('env-msg'),
   envHint: $('env-hint'),
   btnEnvAction: $('btn-env-action'),
 
-  // Cap 5
+  // Cap 5 — True 3D Scratch Card HUD
   scratchInstruction: $('scratch-instruction'),
-  scratchSparkles: $('scratch-sparkles'),
-  scratchCard: $('scratch-card'),
-  scratchFront: $('scratch-front'),
-  scratchBack: $('scratch-back'),
-  trollText: $('troll-text'),
+  scratchProgressText: $('scratch-progress-text'),
   btnFlip: $('btn-flip'),
   btnRevealNow: $('btn-reveal-now'),
-  scratchProgressText: $('scratch-progress-text'),
+  btnScratchAction: $('btn-scratch-action'),
 
-  // Cap 6
+  // Cap 6 — VIP Ticket entre CIELOS
   ticketKicker: $('ticket-kicker'),
   ticketGreeting: $('ticket-greeting'),
   ticketHolder: $('ticket-holder'),
@@ -211,10 +201,7 @@ const dom = {
   btnReplay: $('btn-replay'),
 };
 
-const chapters = CHAPTER_IDS.map((id) => $(id));
-const progressSegs = dom.storyProgress
-  ? Array.from(dom.storyProgress.querySelectorAll('.progress-seg'))
-  : [];
+const chapters = CHAPTERS.map((id) => $(id));
 const box1DotEls = dom.box1Dots
   ? Array.from(dom.box1Dots.querySelectorAll('.tap-dot'))
   : [];
@@ -285,16 +272,13 @@ const state = {
   fallbackStep: 0,
   fallbackCallbacks: null,
   transitionToken: 0,
-  statAnimId: 0,
+  behaviorAnimId: 0,
   countdownTimerId: 0,
-  revealTimerId: 0,
-  scratchInitRaf1: 0,
-  scratchInitRaf2: 0,
   scratchFlipped: false,
+  scratchFlipping: false,
   frontCleared: false,
   backCleared: false,
-  frontController: null,
-  backController: null,
+  scratchCompleted: false,
   playerTrackId: 'angelical',
   playerPlaying: false,
 };
@@ -307,11 +291,11 @@ function applyProfile() {
 
   setText(dom.introTitle, profile.introTitle);
   setText(dom.introSubtitle, profile.introSubtitle);
-  setText(dom.wrappedKicker, profile.wrappedKicker);
-  setText(dom.wrappedQuote, profile.wrappedQuote);
+  setText(dom.introKingNote, profile.introKingNote);
+  setText(dom.behaviorSubtitle, profile.behaviorSubtitle);
+  setText(dom.behaviorVerdict, profile.behaviorVerdict);
   setText(dom.box2Msg, profile.box2Msg);
   setText(dom.envMsg, profile.envMsg);
-  setText(dom.trollText, profile.trollText);
 
   setText(dom.ticketKicker, `✨ REGALO DE ${profile.king.toUpperCase()} DESBLOQUEADO ✨`);
   setText(dom.ticketGreeting, `¡Nos vamos de concierto, ${profile.name}!`);
@@ -322,19 +306,8 @@ function applyProfile() {
 /* =========================================================================
  * 7. Chapter State Machine (0..6)
  * ========================================================================= */
-function updateHud(index) {
-  if (dom.storyProgress) {
-    dom.storyProgress.setAttribute('aria-valuenow', String(index + 1));
-  }
-  progressSegs.forEach((seg, i) => {
-    seg.classList.toggle('is-done', i < index);
-    seg.classList.toggle('is-current', i === index);
-  });
-  setText(dom.chapterPill, CHAPTER_PILLS[index] || CHAPTER_PILLS[0]);
-}
-
 function updateViewport3DVisibility(index) {
-  const is3DChapter = index >= 2 && index <= 4;
+  const is3DChapter = index >= 2 && index <= 5;
   if (dom.viewport3d) {
     dom.viewport3d.classList.toggle('is-visible', is3DChapter && !state.webglFailed);
     dom.viewport3d.setAttribute('aria-hidden', is3DChapter ? 'false' : 'true');
@@ -352,11 +325,9 @@ function updateViewport3DVisibility(index) {
 }
 
 function goToChapter(index) {
-  const target = clamp(Math.floor(index), 0, CHAPTER_IDS.length - 1);
+  const target = clamp(Math.floor(index), 0, CHAPTERS.length - 1);
   state.chapter = target;
   state.transitionToken += 1;
-
-  updateHud(target);
 
   chapters.forEach((section, i) => {
     if (!section) return;
@@ -372,14 +343,18 @@ function goToChapter(index) {
 
   updateViewport3DVisibility(target);
 
-  // Stop countdown outside ticket chapter, start on ticket chapter
   if (target === 6) {
     startCountdown();
   } else {
     stopCountdown();
   }
 
-  // Ensure scrolled cleanly to top on chapter switch
+  try {
+    window.getSelection?.()?.removeAllRanges?.();
+  } catch {
+    /* noop */
+  }
+
   try {
     window.scrollTo({ top: 0, behavior: 'auto' });
   } catch {
@@ -388,54 +363,103 @@ function goToChapter(index) {
 }
 
 /* =========================================================================
- * 8. Cap. 1 — Wrapped Kinetic Stat Counter
+ * 8. Cap. 1 — Animated 0% -> 92% Behavior Bar
  * ========================================================================= */
-function cancelStatAnimation() {
-  if (state.statAnimId) {
-    cancelAnimationFrame(state.statAnimId);
-    state.statAnimId = 0;
+function cancelBehaviorAnimation() {
+  if (state.behaviorAnimId) {
+    cancelAnimationFrame(state.behaviorAnimId);
+    state.behaviorAnimId = 0;
   }
 }
 
-function animateWrappedStats() {
-  cancelStatAnimation();
+function setBehaviorBarValue(pct) {
+  const clamped = clamp(pct, 0, 100);
+  const display = Math.round(clamped);
+  setText(dom.behaviorPct, String(display));
+  if (dom.meterFill) {
+    dom.meterFill.style.width = `${clamped.toFixed(2)}%`;
+  }
+  if (dom.behaviorBar) {
+    dom.behaviorBar.setAttribute('aria-valuenow', String(display));
+  }
+}
+
+function resetBehaviorBar() {
+  cancelBehaviorAnimation();
+  setBehaviorBarValue(0);
+  dom.behaviorBar?.classList.remove('is-complete');
+  dom.meterFill?.classList.remove('is-complete');
+  dom.behaviorVerdict?.classList.add('is-hidden');
+  dom.btnBehaviorNext?.classList.add('is-hidden');
+}
+
+function revealBehaviorVerdict() {
+  setBehaviorBarValue(BEHAVIOR_TARGET_PCT);
+  dom.behaviorBar?.classList.add('is-complete');
+  dom.meterFill?.classList.add('is-complete');
+  dom.behaviorVerdict?.classList.remove('is-hidden');
+  dom.btnBehaviorNext?.classList.remove('is-hidden');
+}
+
+// Smooth ease-out curve with gentle suspense slowing down between 84% and 92%
+function behaviorEase(t) {
+  const split = 0.62;
+  const knee = 84;
+  if (t <= split) {
+    const u = t / split;
+    // Cubic ease-out reaching 84% smoothly
+    return knee * (1 - Math.pow(1 - u, 3));
+  }
+  const u = (t - split) / (1 - split);
+  // Dramatic slow glide from 84% to exactly 92%
+  const easedTail = 1 - Math.pow(1 - u, 2.8);
+  return knee + (BEHAVIOR_TARGET_PCT - knee) * easedTail;
+}
+
+function startBehaviorChapter() {
+  resetBehaviorBar();
+  goToChapter(1);
+  const myToken = state.transitionToken;
 
   if (prefersReducedMotion()) {
-    setText(dom.statDays, '365');
-    setText(dom.statScore, '99%');
-    setText(dom.statNights, '1');
+    sound.playSfx('wrapped');
+    revealBehaviorVerdict();
     return;
   }
 
-  setText(dom.statDays, '0');
-  setText(dom.statScore, '0%');
-  setText(dom.statNights, '0');
-
-  const duration = 900;
+  const tickMilestones = new Set([25, 50, 75, 86, 89, 91]);
+  const playedTicks = new Set();
   const startTime = performance.now();
 
-  const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
-
   const tick = (now) => {
-    const elapsed = now - startTime;
-    const progress = clamp(elapsed / duration, 0, 1);
-    const eased = easeOutCubic(progress);
+    if (state.transitionToken !== myToken || state.chapter !== 1) {
+      state.behaviorAnimId = 0;
+      return;
+    }
 
-    setText(dom.statDays, String(Math.round(365 * eased)));
-    setText(dom.statScore, `${Math.round(99 * eased)}%`);
-    setText(dom.statNights, String(progress >= 0.65 ? 1 : 0));
+    const elapsed = now - startTime;
+    const progress = clamp(elapsed / BEHAVIOR_DURATION_MS, 0, 1);
+    const value = progress >= 1 ? BEHAVIOR_TARGET_PCT : behaviorEase(progress);
+    const rounded = Math.round(value);
+
+    setBehaviorBarValue(value);
+
+    if (tickMilestones.has(rounded) && !playedTicks.has(rounded)) {
+      playedTicks.add(rounded);
+      sound.playSfx('tap');
+    }
 
     if (progress < 1) {
-      state.statAnimId = requestAnimationFrame(tick);
+      state.behaviorAnimId = requestAnimationFrame(tick);
     } else {
-      setText(dom.statDays, '365');
-      setText(dom.statScore, '99%');
-      setText(dom.statNights, '1');
-      state.statAnimId = 0;
+      state.behaviorAnimId = 0;
+      sound.playSfx('wrapped');
+      vibrate([18, 28, 28]);
+      revealBehaviorVerdict();
     }
   };
 
-  state.statAnimId = requestAnimationFrame(tick);
+  state.behaviorAnimId = requestAnimationFrame(tick);
 }
 
 /* =========================================================================
@@ -517,7 +541,60 @@ function advanceActive3DAction() {
         if (state.transitionToken === token) cb.onComplete?.();
       }, 550);
     }
+  } else if (state.fallbackScene === 'scratch') {
+    if (!state.frontCleared) {
+      state.fallbackStep += 1;
+      cb.onSfx?.('scratch');
+      if (state.fallbackStep === 1) {
+        cb.onProgress?.('front', 50);
+      } else {
+        cb.onProgress?.('front', 100);
+        cb.onSfx?.('troll');
+        cb.onFrontRevealed?.();
+      }
+    } else if (!state.scratchFlipped) {
+      triggerScratchFlip();
+    } else if (!state.backCleared) {
+      state.fallbackStep += 1;
+      cb.onSfx?.('scratch');
+      if (state.fallbackStep <= 3) {
+        cb.onProgress?.('back', 55);
+      } else {
+        cb.onProgress?.('back', 100);
+        cb.onSfx?.('fanfare');
+        cb.onBackRevealed?.();
+        const token = state.transitionToken;
+        window.setTimeout(() => {
+          if (state.transitionToken === token) cb.onComplete?.();
+        }, 1050);
+      }
+    }
   }
+}
+
+function triggerScratchFlip() {
+  if (state.scratchFlipped || state.scratchFlipping || !state.frontCleared) return;
+  state.scratchFlipping = true;
+
+  if (state.engine3d && !state.webglFailed) {
+    try {
+      state.engine3d.flipCard?.();
+      return;
+    } catch (err) {
+      console.warn('engine3d.flipCard error:', err);
+      state.scratchFlipping = false;
+    }
+  }
+
+  // Fallback flip
+  const cb = state.fallbackCallbacks;
+  cb?.onSfx?.('flip');
+  const token = state.transitionToken;
+  window.setTimeout(() => {
+    if (state.transitionToken !== token) return;
+    state.scratchFlipping = false;
+    cb?.onFlipped?.();
+  }, 320);
 }
 
 function setBox1Dots(filledCount, total = 3) {
@@ -536,7 +613,7 @@ function handle3DSfx(name) {
 }
 
 /* =========================================================================
- * 10. Cap. 2, 3, 4 — 3D Game Orchestration
+ * 10. Cap. 2, 3, 4 — 3D Gift Scenes
  * ========================================================================= */
 function startBox1() {
   setBox1Dots(0, 3);
@@ -642,7 +719,6 @@ function startEnvelope() {
   const callbacks = {
     onProgress(stage, totalOrHint, maybeHint) {
       if (state.transitionToken !== myToken) return;
-      // Support both onProgress(stage, hintText) and onProgress(stage, total, hintText)
       const hintText = typeof totalOrHint === 'string' ? totalOrHint : maybeHint;
       if (hintText) setText(dom.envHint, hintText);
       if (stage === 1) {
@@ -681,555 +757,109 @@ function startEnvelope() {
 }
 
 /* =========================================================================
- * 11. Cap. 5 — Sparkle Particle Engine (#scratch-sparkles)
+ * 11. Cap. 5 — True 3D Scratch Card (wired to scene3d.js)
  * ========================================================================= */
-const sparkles = (() => {
-  let ctx = null;
-  let width = 0;
-  let height = 0;
-  let dpr = 1;
-  let particles = [];
-  let rafId = 0;
-  let lastTime = 0;
-
-  const GOLD_COLORS = ['#FFF6D1', '#FFE28A', '#F5C451', '#E3A42A', '#FFFFFF'];
-  const SKY_COLORS = ['#FFFFFF', '#DCEEFF', '#87CEFA', '#72C4FF', '#FFE28A'];
-
-  function resize() {
-    const canvas = dom.scratchSparkles;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width < 2 || rect.height < 2) return;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = rect.width;
-    height = rect.height;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-  }
-
-  function step(now) {
-    if (!ctx) {
-      rafId = 0;
-      return;
-    }
-    const dt = Math.min((now - lastTime) / 1000, 0.05) || 0.016;
-    lastTime = now;
-
-    ctx.clearRect(0, 0, width, height);
-
-    const alive = [];
-    for (let i = 0; i < particles.length; i += 1) {
-      const p = particles[i];
-      p.life -= dt;
-      if (p.life <= 0) continue;
-
-      p.vy += p.gravity * dt;
-      p.vx *= 0.96;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.rot += p.vrot * dt;
-
-      const alpha = clamp(p.life / p.maxLife, 0, 1);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.rot);
-      ctx.fillStyle = p.color;
-
-      if (p.kind === 'diamond') {
-        const s = p.size;
-        ctx.beginPath();
-        ctx.moveTo(0, -s);
-        ctx.lineTo(s * 0.55, 0);
-        ctx.lineTo(0, s);
-        ctx.lineTo(-s * 0.55, 0);
-        ctx.closePath();
-        ctx.fill();
-      } else {
-        ctx.fillRect(-p.size * 0.65, -p.size * 0.38, p.size * 1.3, p.size * 0.76);
-      }
-      ctx.restore();
-
-      alive.push(p);
-    }
-
-    particles = alive;
-    if (particles.length > 0) {
-      rafId = requestAnimationFrame(step);
-    } else {
-      ctx.clearRect(0, 0, width, height);
-      rafId = 0;
-    }
-  }
-
-  function emit(clientX, clientY, theme = 'gold', count = 4) {
-    const canvas = dom.scratchSparkles;
-    if (!canvas || prefersReducedMotion()) return;
-    if (!ctx || width < 2) resize();
-    if (!ctx) return;
-
-    const rect = canvas.getBoundingClientRect();
-    const ox = clientX - rect.left;
-    const oy = clientY - rect.top;
-    const palette = theme === 'sky' ? SKY_COLORS : GOLD_COLORS;
-
-    for (let i = 0; i < count; i += 1) {
-      const angle = Math.random() * Math.PI * 2;
-      const speed = 30 + Math.random() * 115;
-      const maxLife = 0.32 + Math.random() * 0.42;
-      particles.push({
-        x: ox + (Math.random() - 0.5) * 14,
-        y: oy + (Math.random() - 0.5) * 14,
-        vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 48,
-        gravity: 240 + Math.random() * 110,
-        size: 2.6 + Math.random() * 4.2,
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 11,
-        life: maxLife,
-        maxLife,
-        color: palette[Math.floor(Math.random() * palette.length)],
-        kind: Math.random() < 0.45 ? 'diamond' : 'flake',
-      });
-    }
-
-    if (particles.length > 180) {
-      particles.splice(0, particles.length - 180);
-    }
-
-    if (!rafId) {
-      lastTime = performance.now();
-      rafId = requestAnimationFrame(step);
-    }
-  }
-
-  function clear() {
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
-    particles = [];
-    if (ctx) ctx.clearRect(0, 0, width, height);
-  }
-
-  return { resize, emit, clear };
-})();
-
-/* =========================================================================
- * 12. Cap. 5 — High-DPI Scratch Card Engine (Front & Back)
- * ========================================================================= */
-function paintFoilTexture(ctx, w, h, variant) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.clearRect(0, 0, w, h);
-
-  const grad = ctx.createLinearGradient(0, 0, w, h);
-  if (variant === 'back') {
-    grad.addColorStop(0, '#E9F4FF');
-    grad.addColorStop(0.28, '#95CEFF');
-    grad.addColorStop(0.54, '#C8BCFF');
-    grad.addColorStop(0.8, '#FFE8A6');
-    grad.addColorStop(1, '#7DBEFF');
-  } else {
-    grad.addColorStop(0, '#FFE89B');
-    grad.addColorStop(0.28, '#F5C451');
-    grad.addColorStop(0.55, '#D49422');
-    grad.addColorStop(0.8, '#FFE28A');
-    grad.addColorStop(1, '#B87C14');
-  }
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
-
-  // Subtle brushed diagonal metallic streaks
-  ctx.strokeStyle = variant === 'back' ? 'rgba(255,255,255,0.22)' : 'rgba(255,248,220,0.2)';
-  ctx.lineWidth = 1;
-  for (let x = -h; x < w + h; x += 6) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x + h * 0.65, h);
-    ctx.stroke();
-  }
-
-  // Soft glossy highlight band
-  const sheen = ctx.createLinearGradient(0, 0, w, h * 0.55);
-  sheen.addColorStop(0, 'rgba(255,255,255,0.0)');
-  sheen.addColorStop(0.42, 'rgba(255,255,255,0.28)');
-  sheen.addColorStop(0.52, 'rgba(255,255,255,0.05)');
-  sheen.addColorStop(1, 'rgba(255,255,255,0.0)');
-  ctx.fillStyle = sheen;
-  ctx.fillRect(0, 0, w, h);
-
-  // Micro foil speckles
-  const speckCount = 90;
-  for (let i = 0; i < speckCount; i += 1) {
-    const sx = ((i * 73) % 997) / 997 * w;
-    const sy = ((i * 191) % 991) / 991 * h;
-    const r = 0.8 + (i % 3) * 0.55;
-    ctx.fillStyle = i % 2 === 0
-      ? 'rgba(255,255,255,0.45)'
-      : variant === 'back'
-        ? 'rgba(18, 56, 118, 0.12)'
-        : 'rgba(84, 52, 6, 0.14)';
-    ctx.beginPath();
-    ctx.arc(sx, sy, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Dashed inner guide frame
-  ctx.strokeStyle = variant === 'back'
-    ? 'rgba(12, 42, 92, 0.28)'
-    : 'rgba(72, 44, 6, 0.26)';
-  ctx.lineWidth = 1.5;
-  ctx.setLineDash([6, 5]);
-  ctx.strokeRect(10, 10, Math.max(0, w - 20), Math.max(0, h - 20));
-  ctx.setLineDash([]);
-
-  // Crisp responsive foil call-to-action typography (never clips on narrow pads)
-  const maxTextW = Math.max(40, w - 36);
-  const titlePx = Math.min(16, Math.max(12, Math.floor(w * 0.048)));
-  const subPx = Math.min(12, Math.max(10, Math.floor(w * 0.036)));
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = variant === 'back' ? 'rgba(9, 28, 66, 0.86)' : 'rgba(56, 33, 4, 0.86)';
-  ctx.font = `800 ${titlePx}px "Syne", "Plus Jakarta Sans", sans-serif`;
-  ctx.fillText(variant === 'back' ? 'CARA B · RASCA AQUÍ' : 'RASCA AQUÍ', w / 2, h / 2 - 10, maxTextW);
-
-  ctx.font = `700 ${subPx}px "Plus Jakarta Sans", sans-serif`;
-  ctx.fillStyle = variant === 'back' ? 'rgba(12, 42, 92, 0.74)' : 'rgba(74, 44, 6, 0.74)';
-  ctx.fillText(variant === 'back' ? '✨ PREMIO REAL ✨' : '✨ DESLIZA CON EL DEDO ✨', w / 2, h / 2 + 14, maxTextW);
-
-  ctx.restore();
-}
-
-function createScratchController(canvas, options) {
-  if (!canvas) return null;
-
-  const {
-    variant,
-    threshold,
-    isAllowed,
-    onProgress,
-    onComplete,
-  } = options;
-
-  let ctx = null;
-  let cssWidth = 0;
-  let cssHeight = 0;
-  let dpr = 1;
-  let cleared = false;
-  let scratching = false;
-  let activePointerId = null;
-  let lastX = 0;
-  let lastY = 0;
-  let moveCounter = 0;
-  let hasDrawn = false;
-
-  function initSurface(forceRedraw = false) {
-    if (cleared && !forceRedraw) return false;
-    const rect = canvas.getBoundingClientRect();
-    const fallbackParent = canvas.parentElement?.getBoundingClientRect();
-    const rawW = rect.width >= 16 ? rect.width : (fallbackParent?.width || 0);
-    const rawH = rect.height >= 16 ? rect.height : (fallbackParent?.height || 0);
-    if (rawW < 16 || rawH < 16) return false;
-
-    const nextW = Math.round(rawW);
-    const nextH = Math.round(rawH);
-    const targetDpr = Math.min(window.devicePixelRatio || 1, 2);
-    const alreadySized = canvas.width === Math.round(nextW * targetDpr) && canvas.height === Math.round(nextH * targetDpr);
-    if (!forceRedraw && hasDrawn && Math.abs(nextW - cssWidth) < 3 && Math.abs(nextH - cssHeight) < 3) {
-      return true;
-    }
-    if (!forceRedraw && alreadySized && ctx && cssWidth > 0) {
-      return true;
-    }
-
-    cssWidth = nextW;
-    cssHeight = nextH;
-    dpr = targetDpr;
-    canvas.width = Math.round(cssWidth * dpr);
-    canvas.height = Math.round(cssHeight * dpr);
-    ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return false;
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    paintFoilTexture(ctx, cssWidth, cssHeight, variant);
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    hasDrawn = false;
-    return true;
-  }
-
-  function mapPointer(e) {
-    // Reading rect on each event guarantees accuracy even right after CSS 3D flip.
-    // On .scratch-back inside .scratch-card.is-flipped, rotateY(180deg)+rotateY(180deg)=360deg=0deg,
-    // so (clientX - rect.left) / rect.width maps 1:1 left-to-right with zero mirroring!
-    const rect = canvas.getBoundingClientRect();
-    const w = rect.width || cssWidth || 1;
-    const h = rect.height || cssHeight || 1;
-    return {
-      x: clamp((e.clientX - rect.left) / w, 0, 1) * cssWidth,
-      y: clamp((e.clientY - rect.top) / h, 0, 1) * cssHeight,
-    };
-  }
-
-  function eraseDot(x, y) {
-    if (!ctx) return;
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath();
-    ctx.arc(x, y, 24, 0, Math.PI * 2);
-    ctx.fill();
-    hasDrawn = true;
-  }
-
-  function eraseLine(x1, y1, x2, y2) {
-    if (!ctx) return;
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.lineWidth = 48;
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-    hasDrawn = true;
-  }
-
-  function measureRatio() {
-    if (!ctx || canvas.width === 0 || canvas.height === 0) return 0;
-    try {
-      const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-      const stepPx = Math.max(4, Math.round(6 * dpr));
-      let total = 0;
-      let transparent = 0;
-      for (let y = 0; y < canvas.height; y += stepPx) {
-        const rowOffset = y * canvas.width * 4;
-        for (let x = 0; x < canvas.width; x += stepPx) {
-          total += 1;
-          if (img[rowOffset + x * 4 + 3] < 80) transparent += 1;
-        }
-      }
-      return total > 0 ? transparent / total : 0;
-    } catch {
-      return 0;
-    }
-  }
-
-  function checkThreshold(force = false) {
-    if (cleared) return;
-    if (!force && moveCounter % 5 !== 0) return;
-
-    const ratio = measureRatio();
-    onProgress?.(ratio);
-
-    if (ratio >= threshold) {
-      cleared = true;
-      scratching = false;
-      canvas.classList.add('is-cleared');
-      onComplete?.();
-    }
-  }
-
-  function onPointerDown(e) {
-    if (cleared || !isAllowed()) return;
-    if (!ctx || cssWidth < 16) initSurface(true);
-    if (!ctx) return;
-
-    e.preventDefault();
-    scratching = true;
-    activePointerId = e.pointerId;
-    try {
-      canvas.setPointerCapture(e.pointerId);
-    } catch {
-      /* ignore capture failure */
-    }
-
-    const pt = mapPointer(e);
-    lastX = pt.x;
-    lastY = pt.y;
-    moveCounter = 0;
-    eraseDot(pt.x, pt.y);
-    sparkles.emit(e.clientX, e.clientY, variant === 'back' ? 'sky' : 'gold', 5);
-    sound.playSfx('scratch');
-    checkThreshold(true);
-  }
-
-  function onPointerMove(e) {
-    if (!scratching || cleared || !isAllowed()) return;
-    if (activePointerId !== null && e.pointerId !== activePointerId) return;
-
-    e.preventDefault();
-    const pt = mapPointer(e);
-    const dist = Math.hypot(pt.x - lastX, pt.y - lastY);
-    if (dist < 1) return;
-
-    eraseLine(lastX, lastY, pt.x, pt.y);
-    lastX = pt.x;
-    lastY = pt.y;
-    moveCounter += 1;
-
-    sparkles.emit(e.clientX, e.clientY, variant === 'back' ? 'sky' : 'gold', dist > 10 ? 4 : 2);
-    sound.playSfx('scratch');
-    checkThreshold(false);
-  }
-
-  function endPointer(e) {
-    if (!scratching) return;
-    if (activePointerId !== null && e.pointerId !== activePointerId) return;
-
-    scratching = false;
-    activePointerId = null;
-    try {
-      if (canvas.hasPointerCapture?.(e.pointerId)) {
-        canvas.releasePointerCapture(e.pointerId);
-      }
-    } catch {
-      /* noop */
-    }
-    checkThreshold(true);
-  }
-
-  canvas.addEventListener('pointerdown', onPointerDown);
-  canvas.addEventListener('pointermove', onPointerMove);
-  canvas.addEventListener('pointerup', endPointer);
-  canvas.addEventListener('pointercancel', endPointer);
-
-  return {
-    init: initSurface,
-    reset() {
-      cleared = false;
-      scratching = false;
-      activePointerId = null;
-      moveCounter = 0;
-      hasDrawn = false;
-      canvas.classList.remove('is-cleared');
-      initSurface(true);
-    },
-    destroy() {
-      canvas.removeEventListener('pointerdown', onPointerDown);
-      canvas.removeEventListener('pointermove', onPointerMove);
-      canvas.removeEventListener('pointerup', endPointer);
-      canvas.removeEventListener('pointercancel', endPointer);
-    },
-  };
-}
-
-function resetScratchUI() {
+function resetScratchHud() {
   state.scratchFlipped = false;
+  state.scratchFlipping = false;
   state.frontCleared = false;
   state.backCleared = false;
-
-  if (state.revealTimerId) {
-    clearTimeout(state.revealTimerId);
-    state.revealTimerId = 0;
-  }
-
-  dom.scratchCard?.classList.remove('is-flipped');
-  dom.scratchFront?.classList.remove('is-cleared');
-  dom.scratchBack?.classList.remove('is-cleared');
-  dom.btnFlip?.classList.add('is-hidden');
-  dom.btnRevealNow?.classList.add('is-hidden');
+  state.scratchCompleted = false;
 
   setText(dom.scratchInstruction, DEFAULT_TEXTS.scratchInstruction);
   setText(dom.scratchProgressText, '');
-  sparkles.clear();
+  dom.btnFlip?.classList.add('is-hidden');
+  dom.btnRevealNow?.classList.add('is-hidden');
+  setText(dom.btnScratchAction, DEFAULT_TEXTS.scratchActionFront);
+  dom.btnScratchAction?.classList.remove('is-hidden');
 }
 
-function ensureScratchControllers() {
-  if (!state.frontController && dom.scratchFront) {
-    state.frontController = createScratchController(dom.scratchFront, {
-      variant: 'front',
-      threshold: FRONT_SCRATCH_THRESHOLD,
-      isAllowed: () => state.chapter === 5 && !state.scratchFlipped && !state.frontCleared,
-      onProgress(ratio) {
-        const pct = Math.min(100, Math.round((ratio / FRONT_SCRATCH_THRESHOLD) * 100));
-        if (pct > 3 && !state.frontCleared) {
-          setText(dom.scratchProgressText, `Rascado: ${pct}%`);
-        }
-      },
-      onComplete() {
-        if (state.frontCleared) return;
-        state.frontCleared = true;
-        sound.playSfx('troll');
-        vibrate([30, 40, 30]);
-        setText(dom.scratchInstruction, DEFAULT_TEXTS.scratchFrontDone);
-        setText(dom.scratchProgressText, '¡Jajaja, prueba la otra cara!');
-        dom.btnFlip?.classList.remove('is-hidden');
-      },
-    });
-  }
-
-  if (!state.backController && dom.scratchBack) {
-    state.backController = createScratchController(dom.scratchBack, {
-      variant: 'back',
-      threshold: BACK_SCRATCH_THRESHOLD,
-      isAllowed: () => state.chapter === 5 && state.scratchFlipped && !state.backCleared,
-      onProgress(ratio) {
-        const pct = Math.min(100, Math.round((ratio / BACK_SCRATCH_THRESHOLD) * 100));
-        if (pct > 3 && !state.backCleared) {
-          setText(dom.scratchProgressText, `Descubriendo premio: ${pct}%`);
-        }
-      },
-      onComplete() {
-        if (state.backCleared) return;
-        state.backCleared = true;
-
-        sound.playSfx('fanfare');
-        launchConfetti(140);
-        vibrate([40, 40, 80, 40, 120]);
-        sound.playConcertTrack('angelical');
-
-        setText(dom.scratchProgressText, '🎉 ¡PREMIO DESBLOQUEADO!');
-        dom.btnRevealNow?.classList.remove('is-hidden');
-
-        if (state.revealTimerId) clearTimeout(state.revealTimerId);
-        state.revealTimerId = window.setTimeout(() => {
-          state.revealTimerId = 0;
-          if (state.chapter === 5) goToChapter(6);
-        }, 1150);
-      },
-    });
-  }
+function goToTicketFromScratch() {
+  if (state.scratchCompleted) return;
+  state.scratchCompleted = true;
+  goToChapter(6);
 }
 
 function startScratch() {
-  resetScratchUI();
+  resetScratchHud();
   goToChapter(5);
-
-  if (state.scratchInitRaf1) cancelAnimationFrame(state.scratchInitRaf1);
-  if (state.scratchInitRaf2) cancelAnimationFrame(state.scratchInitRaf2);
-
-  ensureScratchControllers();
-  sparkles.resize();
-  state.frontController?.reset();
-  state.backController?.reset();
-
-  // Double rAF guarantees crisp DPR sizing after layout/animation frame settles
   const myToken = state.transitionToken;
-  state.scratchInitRaf1 = requestAnimationFrame(() => {
-    state.scratchInitRaf2 = requestAnimationFrame(() => {
-      state.scratchInitRaf1 = 0;
-      state.scratchInitRaf2 = 0;
-      if (state.transitionToken !== myToken || state.chapter !== 5) return;
-      sparkles.resize();
-      state.frontController?.init(false);
-      state.backController?.init(false);
-    });
-  });
 
-  // Safety pass after entrance animation / font swap
-  window.setTimeout(() => {
-    if (state.transitionToken !== myToken || state.chapter !== 5) return;
-    sparkles.resize();
-    state.frontController?.init(false);
-    state.backController?.init(false);
-  }, 180);
+  const callbacks = {
+    onProgress(side, pct) {
+      if (state.transitionToken !== myToken) return;
+      if (side === 'front' && state.frontCleared) return;
+      if (side === 'back' && state.backCleared) return;
+      const rounded = clamp(Math.round(Number(pct) || 0), 0, 100);
+      if (rounded > 0) {
+        setText(dom.scratchProgressText, `${rounded}% rascado`);
+      }
+    },
+    onFrontRevealed() {
+      if (state.transitionToken !== myToken || state.frontCleared) return;
+      state.frontCleared = true;
+      vibrate([30, 40, 30]);
+      setText(dom.scratchInstruction, DEFAULT_TEXTS.scratchFrontDone);
+      setText(dom.scratchProgressText, '');
+      dom.btnScratchAction?.classList.add('is-hidden');
+      dom.btnFlip?.classList.remove('is-hidden');
+    },
+    onFlipped() {
+      if (state.transitionToken !== myToken) return;
+      state.scratchFlipping = false;
+      state.scratchFlipped = true;
+      vibrate(22);
+      dom.btnFlip?.classList.add('is-hidden');
+      if (!state.backCleared) {
+        setText(dom.btnScratchAction, DEFAULT_TEXTS.scratchActionBack);
+        dom.btnScratchAction?.classList.remove('is-hidden');
+        setText(dom.scratchInstruction, DEFAULT_TEXTS.scratchBackStart);
+        setText(dom.scratchProgressText, '');
+      }
+    },
+    onBackRevealed() {
+      if (state.transitionToken !== myToken || state.backCleared) return;
+      state.backCleared = true;
+      dom.btnScratchAction?.classList.add('is-hidden');
+      dom.btnFlip?.classList.add('is-hidden');
+      dom.btnRevealNow?.classList.remove('is-hidden');
+      setText(dom.scratchProgressText, '🎉 ¡PREMIO DESBLOQUEADO!');
+      launchConfetti(140);
+      vibrate([40, 40, 80, 40, 120]);
+      sound.playConcertTrack('angelical');
+    },
+    onSfx(name) {
+      sound.playSfx(name);
+    },
+    onComplete() {
+      if (state.transitionToken !== myToken || state.chapter !== 5) return;
+      goToTicketFromScratch();
+    },
+  };
+
+  const engine = ensureEngine3D();
+  if (engine && !state.webglFailed && typeof engine.showScratchCard === 'function') {
+    try {
+      state.fallbackScene = null;
+      state.fallbackCallbacks = null;
+      engine.showScratchCard(profile, callbacks);
+      updateViewport3DVisibility(5);
+      return;
+    } catch (err) {
+      console.warn('showScratchCard failed, falling back:', err);
+      state.webglFailed = true;
+      updateViewport3DVisibility(5);
+    }
+  }
+
+  state.fallbackScene = 'scratch';
+  state.fallbackStep = 0;
+  state.fallbackCallbacks = callbacks;
+  setText(dom.scratchInstruction, 'Pulsa el botón para rascar tu tarjeta');
 }
 
 /* =========================================================================
- * 13. Celebratory Confetti Burst (#confetti-canvas)
+ * 12. Celebratory Confetti Burst (#confetti-canvas)
  * ========================================================================= */
 const confetti = (() => {
   let ctx = null;
@@ -1373,7 +1003,7 @@ function launchConfetti(count = 140) {
 }
 
 /* =========================================================================
- * 14. Cap. 6 — Mini Music Player, Countdown, Holo Tilt & .ics Export
+ * 13. Cap. 6 — Mini Music Player, Countdown, Holo Tilt & .ics Export
  * ========================================================================= */
 function findTrack(trackId) {
   return TRACKS.find((t) => t.id === trackId) || TRACKS[0];
@@ -1532,35 +1162,17 @@ function downloadCalendarIcs() {
 }
 
 /* =========================================================================
- * 15. Replay / Full Reset
+ * 14. Replay / Full Reset
  * ========================================================================= */
 function resetExperience() {
-  cancelStatAnimation();
   stopCountdown();
-  if (state.revealTimerId) {
-    clearTimeout(state.revealTimerId);
-    state.revealTimerId = 0;
-  }
-  if (state.scratchInitRaf1) {
-    cancelAnimationFrame(state.scratchInitRaf1);
-    state.scratchInitRaf1 = 0;
-  }
-  if (state.scratchInitRaf2) {
-    cancelAnimationFrame(state.scratchInitRaf2);
-    state.scratchInitRaf2 = 0;
-  }
-
   state.fallbackScene = null;
   state.fallbackStep = 0;
   state.fallbackCallbacks = null;
 
   confetti.clear();
-  resetScratchUI();
-
-  // Reset Cap 1 stat numbers
-  setText(dom.statDays, '365');
-  setText(dom.statScore, '99%');
-  setText(dom.statNights, '1');
+  resetBehaviorBar();
+  resetScratchHud();
 
   // Reset Cap 2..4 HUDs
   setBox1Dots(0, 3);
@@ -1578,7 +1190,7 @@ function resetExperience() {
 }
 
 /* =========================================================================
- * 16. Event Wiring
+ * 15. Event Wiring
  * ========================================================================= */
 function bindEvents() {
   // Global sound mute toggle
@@ -1591,23 +1203,21 @@ function bindEvents() {
   // Keep player UI synced with audio engine state
   sound.onStateChange(syncPlayerUI);
 
-  // Cap 0 -> Cap 1
+  // Cap 0 -> Cap 1 (0% -> 92% behavior bar)
   dom.btnStart?.addEventListener('click', () => {
     sound.unlock();
-    sound.playSfx('wrapped');
     vibrate(18);
-    goToChapter(1);
-    animateWrappedStats();
+    startBehaviorChapter();
   });
 
   // Cap 1 -> Cap 2 (Box 1 3D)
-  dom.btnWrappedNext?.addEventListener('click', () => {
+  dom.btnBehaviorNext?.addEventListener('click', () => {
     sound.playSfx('tap');
     vibrate(18);
     startBox1();
   });
 
-  // Cap 2..4 accessible helper buttons
+  // Cap 2..5 accessible helper / action buttons
   dom.btnBox1Action?.addEventListener('click', () => {
     vibrate(16);
     advanceActive3DAction();
@@ -1623,25 +1233,20 @@ function bindEvents() {
     advanceActive3DAction();
   });
 
-  // Cap 5 flip & reveal
+  dom.btnScratchAction?.addEventListener('click', () => {
+    vibrate(16);
+    advanceActive3DAction();
+  });
+
+  // Cap 5 — 3D card flip & immediate ticket reveal
   dom.btnFlip?.addEventListener('click', () => {
-    if (state.scratchFlipped) return;
-    state.scratchFlipped = true;
-    sound.playSfx('flip');
-    vibrate(22);
-    dom.scratchCard?.classList.add('is-flipped');
-    setText(dom.scratchInstruction, DEFAULT_TEXTS.scratchBackStart);
-    setText(dom.scratchProgressText, '');
-    state.backController?.init(false);
+    vibrate(18);
+    triggerScratchFlip();
   });
 
   dom.btnRevealNow?.addEventListener('click', () => {
-    if (state.revealTimerId) {
-      clearTimeout(state.revealTimerId);
-      state.revealTimerId = 0;
-    }
     sound.playSfx('tap');
-    goToChapter(6);
+    goToTicketFromScratch();
   });
 
   // Cap 6 mini player controls
@@ -1680,17 +1285,12 @@ function bindEvents() {
   // Responsive resize
   window.addEventListener('resize', () => {
     confetti.resize();
-    if (state.chapter >= 2 && state.chapter <= 4 && state.engine3d) {
+    if (state.chapter >= 2 && state.chapter <= 5 && state.engine3d) {
       try {
         state.engine3d.resize?.();
       } catch {
         /* noop */
       }
-    }
-    if (state.chapter === 5) {
-      sparkles.resize();
-      state.frontController?.init(false);
-      state.backController?.init(false);
     }
   });
 
@@ -1698,11 +1298,12 @@ function bindEvents() {
 }
 
 /* =========================================================================
- * 17. Boot
+ * 16. Boot
  * ========================================================================= */
 function init() {
   applyProfile();
   confetti.resize();
+  resetBehaviorBar();
   updateCountdown();
   syncPlayerUI(sound.getState());
   bindEvents();
