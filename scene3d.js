@@ -2582,84 +2582,177 @@ export function createGift3DEngine(containerEl) {
       return makeAnimatedSilkStrip(pts, rWidth, 30, cfg.out, cfg.side, silkMat);
     });
 
-    // Sculpted bow assembly at center top of lid
+    // High-gloss metallic foil material for the multi-loop gift bow (star/pom-pom bow)
+    const foilBowMat = trackMat(new THREE.MeshPhysicalMaterial({
+      map: goldTex,
+      color: 0xffdf78,
+      roughness: 0.14,
+      metalness: 0.86,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+      envMapIntensity: 1.85,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 1,
+    }));
+
+    // Multi-loop Metallic Star Bow ("Flor de Cinta") — 19 crisp flat metallic ribbon loops
+    // arranged in 3 concentric tiers + 1 center curl (ZERO plasticine tubes, ZERO sphere knot!)
     const bowGroup = new THREE.Group();
-    bowGroup.position.set(0, lidTopY + 0.022, 0);
+    bowGroup.position.set(0, lidTopY + 0.018, 0);
     ribbonGroup.add(bowGroup);
 
-    // 2 sculpted primary silk loops (left & right) that collapse smoothly into the knot during Phase A
-    const bowLoops = [];
-    for (const sign of [-1, 1]) {
-      const loopPivot = new THREE.Group();
-      loopPivot.position.set(0, 0.02, 0);
-      bowGroup.add(loopPivot);
-
+    // Helper: creates a single flat wide metallic ribbon loop (pinched at center origin,
+    // billowing wide across the rounded outer crest, returning pinched to center).
+    function createFlatRibbonLoopGeo(length, height, maxWidth, segs = 28) {
       const loopCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0.01, 0),
-        new THREE.Vector3(sign * 0.24, 0.26, 0.09),
-        new THREE.Vector3(sign * 0.68, 0.44, 0.04),
-        new THREE.Vector3(sign * 0.88, 0.22, -0.03),
-        new THREE.Vector3(sign * 0.50, 0.03, -0.06),
-        new THREE.Vector3(0, 0.01, 0),
-      ]);
-      const loopGeo = trackGeo(new THREE.TubeGeometry(loopCurve, 28, 0.098, 12, false));
-      loopGeo.scale(1, 0.82, 1.38);
-      const loopMesh = new THREE.Mesh(loopGeo, silkMat);
-      loopPivot.add(loopMesh);
+        new THREE.Vector3(0.0, 0.015, 0),
+        new THREE.Vector3(length * 0.42, height * 0.06, 0),
+        new THREE.Vector3(length * 0.94, height * 0.28, 0),
+        new THREE.Vector3(length * 1.00, height * 0.66, 0),
+        new THREE.Vector3(length * 0.66, height * 0.98, 0),
+        new THREE.Vector3(length * 0.24, height * 0.72, 0),
+        new THREE.Vector3(0.0, 0.025, 0),
+      ], false, 'centripetal', 0.25);
 
-      // Subtle inner satin crease arch for sculptural fullness
-      const innerCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0.02, -0.01),
-        new THREE.Vector3(sign * 0.22, 0.16, -0.08),
-        new THREE.Vector3(sign * 0.52, 0.24, -0.10),
-        new THREE.Vector3(sign * 0.60, 0.08, -0.04),
-        new THREE.Vector3(0, 0.02, -0.01),
-      ]);
-      const innerGeo = trackGeo(new THREE.TubeGeometry(innerCurve, 20, 0.062, 10, false));
-      innerGeo.scale(1, 0.72, 1.2);
-      const innerMesh = new THREE.Mesh(innerGeo, silkMat);
-      loopPivot.add(innerMesh);
-
-      bowLoops.push({ pivot: loopPivot, sign });
-    }
-
-    // Center sculpted silk knot
-    const knotGeo = trackGeo(new THREE.SphereGeometry(0.18, 22, 16));
-    knotGeo.scale(1.22, 0.84, 1.08);
-    const knot = new THREE.Mesh(knotGeo, silkKnotMat);
-    knot.position.y = 0.09;
-    bowGroup.add(knot);
-
-    // 2 loose animated silk ribbon tails draped strictly OUTSIDE the lid & gold trim (zero clipping!)
-    const ribbonTails = [-1, 1].map((sign) => {
-      const segs = 24;
-      const tailPts = [
-        new THREE.Vector3(sign * 0.05, 0.06, 0.08),
-        new THREE.Vector3(sign * 0.22, 0.045, 0.44),
-        new THREE.Vector3(sign * 0.40, 0.025, 0.86),
-        new THREE.Vector3(sign * 0.48, 0.012, 1.135),
-        new THREE.Vector3(sign * 0.52, -0.05, 1.165),
-        new THREE.Vector3(sign * 0.56, -0.34, 1.175),
-      ];
-      const curve = new THREE.CatmullRomCurve3(tailPts, false, 'centripetal', 0.12);
-      const pts = curve.getPoints(segs);
+      const pts = loopCurve.getPoints(segs);
       const verts = [];
       const uvs = [];
       const indices = [];
-      const uVals = [];
-      const sideVec = new THREE.Vector3(0.92, 0, -sign * 0.38).normalize();
-      const hw = 0.11;
+
+      // 3 columns across ribbon width (-hw, 0, +hw) with a subtle 0.010 ridge cup for crisp specular highlights
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const p = pts[i];
+        const prev = pts[Math.max(0, i - 1)];
+        const next = pts[Math.min(segs, i + 1)];
+        const tang = new THREE.Vector3().subVectors(next, prev).normalize();
+        // In-plane outward normal for subtle cross-width camber
+        const nOut = new THREE.Vector3(-tang.y, tang.x, 0).normalize();
+
+        // Pinched narrow near center (u->0 or u->1), full wide ribbon across the loop body
+        const pinch = Math.sin(u * Math.PI);
+        const widthFactor = 0.22 + 0.78 * Math.pow(pinch, 0.42);
+        const hw = (maxWidth * widthFactor) * 0.5;
+        const cup = 0.009 * widthFactor;
+
+        const pL = new THREE.Vector3(p.x, p.y, -hw);
+        const pC = new THREE.Vector3(p.x + nOut.x * cup, p.y + nOut.y * cup, 0);
+        const pR = new THREE.Vector3(p.x, p.y, hw);
+
+        verts.push(pL.x, pL.y, pL.z, pC.x, pC.y, pC.z, pR.x, pR.y, pR.z);
+        uvs.push(0, u * 2.4, 0.5, u * 2.4, 1, u * 2.4);
+
+        if (i < segs) {
+          const a = i * 3;
+          const b = (i + 1) * 3;
+          indices.push(
+            a + 0, b + 0, a + 1, a + 1, b + 0, b + 1,
+            a + 1, b + 1, a + 2, a + 2, b + 1, b + 2,
+          );
+        }
+      }
+
+      const geo = trackGeo(new THREE.BufferGeometry());
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    const bowTiers = [];
+    const tierSpecs = [
+      // Outer crown: 8 wide loops resting gracefully over the lid
+      { count: 8, length: 0.76, height: 0.34, width: 0.27, angleOffset: 0.14, tiltZ: 0.03, yBase: 0.01 },
+      // Mid crown: 6 fuller upright loops staggered between outer loops
+      { count: 6, length: 0.62, height: 0.44, width: 0.25, angleOffset: 0.56, tiltZ: 0.16, yBase: 0.035 },
+      // Inner crown: 4 tall sculpted loops framing the heart of the bow
+      { count: 4, length: 0.42, height: 0.47, width: 0.22, angleOffset: 0.92, tiltZ: 0.32, yBase: 0.06 },
+    ];
+
+    for (let ti = 0; ti < tierSpecs.length; ti++) {
+      const spec = tierSpecs[ti];
+      const loopGeo = createFlatRibbonLoopGeo(spec.length, spec.height, spec.width, 28);
+      const tierGroup = new THREE.Group();
+      tierGroup.position.y = spec.yBase;
+      bowGroup.add(tierGroup);
+
+      const loops = [];
+      for (let i = 0; i < spec.count; i++) {
+        // Slight deterministic organic angular & scale variation for handcrafted realism
+        const jitter = Math.sin(ti * 11.3 + i * 3.7) * 0.075;
+        const yaw = spec.angleOffset + (i / spec.count) * TWO_PI + jitter;
+        const holder = new THREE.Group();
+        holder.rotation.y = yaw;
+
+        const petal = new THREE.Mesh(loopGeo, foilBowMat);
+        petal.rotation.z = spec.tiltZ + Math.cos(ti * 7.1 + i * 5.3) * 0.045;
+        const sVar = 0.95 + ((Math.sin(ti * 5.9 + i * 2.3) + 1) * 0.06);
+        petal.scale.set(sVar, sVar, 1);
+        holder.add(petal);
+        tierGroup.add(holder);
+        loops.push({ holder, petal, baseTilt: petal.rotation.z });
+      }
+      bowTiers.push({ group: tierGroup, loops, tierIndex: ti });
+    }
+
+    // Center tight ribbon curl (closes the heart cleanly without a plasticine sphere!)
+    const centerCurlGeo = createFlatRibbonLoopGeo(0.24, 0.26, 0.17, 22);
+    const centerCurlGroup = new THREE.Group();
+    centerCurlGroup.position.y = 0.065;
+    bowGroup.add(centerCurlGroup);
+    for (let ci = 0; ci < 2; ci++) {
+      const curlMesh = new THREE.Mesh(centerCurlGeo, foilBowMat);
+      curlMesh.rotation.y = ci * Math.PI + 0.45;
+      curlMesh.rotation.z = 0.56;
+      centerCurlGroup.add(curlMesh);
+    }
+
+    // 2 Wide Flat Metallic Ribbon Tails fanning out in a V like the reference bow (strictly OUTSIDE lid!)
+    const ribbonTails = [-1, 1].map((sign) => {
+      const tailPoints = [
+        new THREE.Vector3(sign * 0.06, 0.014, 0.10),
+        new THREE.Vector3(sign * 0.26, 0.014, 0.56),
+        new THREE.Vector3(sign * 0.46, 0.014, 1.04),
+        new THREE.Vector3(sign * 0.50, 0.010, 1.135),
+        new THREE.Vector3(sign * 0.53, -0.025, 1.162),
+        new THREE.Vector3(sign * 0.57, -0.34, 1.174),
+      ];
+      const segs = 24;
+      const cumLen = [0];
+      for (let i = 1; i < tailPoints.length; i++) {
+        cumLen.push(cumLen[i - 1] + tailPoints[i].distanceTo(tailPoints[i - 1]));
+      }
+      const totalLen = cumLen[cumLen.length - 1] || 1;
+      const pts = [];
+      for (let i = 0; i <= segs; i++) {
+        const target = (i / segs) * totalLen;
+        let idx = 0;
+        while (idx < cumLen.length - 2 && cumLen[idx + 1] < target) idx++;
+        const s0 = cumLen[idx];
+        const s1 = cumLen[idx + 1];
+        const tl = s1 > s0 ? (target - s0) / (s1 - s0) : 0;
+        pts.push(new THREE.Vector3().lerpVectors(tailPoints[idx], tailPoints[idx + 1], tl));
+      }
+
+      const verts = [];
+      const uvs = [];
+      const indices = [];
+      const sideVec = new THREE.Vector3(0.91, 0, -sign * 0.41).normalize();
+      const hw = 0.135; // Wide, crisp 0.27 ribbon tail matching the reference!
 
       for (let i = 0; i <= segs; i++) {
         const u = i / segs;
         const p = pts[i];
-        // Slight graceful fishtail taper at very end
-        const taper = u > 0.86 ? 1 - (u - 0.86) * 1.4 : 1;
-        const l = p.clone().addScaledVector(sideVec, -hw * taper);
-        const r = p.clone().addScaledVector(sideVec, hw * taper);
+        // Slight crisp diagonal cut at the very tip
+        const tipDiag = u > 0.94 ? (u - 0.94) / 0.06 : 0;
+        const l = p.clone().addScaledVector(sideVec, -hw);
+        const r = p.clone().addScaledVector(sideVec, hw);
+        l.y -= tipDiag * 0.04 * (sign > 0 ? 1 : 0);
+        r.y -= tipDiag * 0.04 * (sign < 0 ? 1 : 0);
         verts.push(l.x, l.y, l.z, r.x, r.y, r.z);
         uvs.push(0, u * 3.0, 1, u * 3.0);
-        uVals.push(u, u);
         if (i < segs) {
           const a = i * 2;
           indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
@@ -2672,16 +2765,13 @@ export function createGift3DEngine(containerEl) {
       geo.setIndex(indices);
       geo.computeVertexNormals();
 
-      const mesh = new THREE.Mesh(geo, silkMat);
+      const mesh = new THREE.Mesh(geo, foilBowMat);
       bowGroup.add(mesh);
 
       return {
         mesh,
-        geo,
-        basePos: new Float32Array(verts),
-        uVals: new Float32Array(uVals),
         sign,
-        dir: new THREE.Vector3(sign * 0.48, 0.04, 0.88).normalize(),
+        dir: new THREE.Vector3(sign * 0.46, 0, 0.89).normalize(),
       };
     });
 
@@ -2729,13 +2819,15 @@ export function createGift3DEngine(containerEl) {
     return {
       group,
       boxH,
+      lidTopY,
       lidGroup,
       ribbonGroup,
       bowGroup,
-      bowLoops,
-      knot,
+      bowTiers,
+      centerCurlGroup,
       ribbonTails,
       wrapStrips,
+      foilBowMat,
       silkMat,
       silkKnotMat,
       tagPivot,
@@ -4349,132 +4441,93 @@ export function createGift3DEngine(containerEl) {
           box1.tagPivot.rotation.z = Math.sin(t * 2.1) * 0.05;
         } else {
           ribbonT += dt;
-          const UNTIE_DUR = 1.18;
+          const UNTIE_DUR = 1.08;
           const p = clamp(ribbonT / UNTIE_DUR, 0, 1);
 
-          // Phase A (0.0 -> 0.45): Invisible fingers pull the 2 tails outward & lengthen them
-          // while the 2 sculpted bow loops shrink & collapse inward into the loosening knot!
-          const pa = easeInOutCubic(clamp(p / 0.45, 0, 1));
-          // Phase B (0.45 -> 1.0): Once untied, wrap-around cross ribbons & tails peel away
-          // with fluid sinusoidal silk-wave undulation, streaming outward & curling downward while fading!
-          const pb = easeInOutCubic(clamp((p - 0.45) / 0.55, 0, 1));
+          // Phase A (0.0 -> 0.34): Crisp physical release — bow blooms slightly & lifts off the lid,
+          // while the 4 firm satin cross-bands loosen cleanly outward from the box walls.
+          const pa = easeOutCubic(clamp(p / 0.34, 0, 1));
+          // Phase B (0.34 -> 1.0): Whole metallic star bow gracefully lifts & glides upward with a
+          // subtle royal twist (like lifting a real gift bow off the box!), while the 4 wide cross-bands
+          // slide cleanly outward & down as firm flat ribbons (ZERO wiggly paper-string artifacts!).
+          const pb = easeInOutCubic(clamp((p - 0.34) / 0.66, 0, 1));
 
-          // 1. Sculpted bow loops collapse inward into the knot
-          const loopScaleX = Math.max(0.01, lerp(1.0, 0.09, pa) * (1 - pb * 0.95));
-          const loopScaleY = Math.max(0.01, lerp(1.0, 0.16, pa) * (1 - pb * 0.95));
-          for (const lp of box1.bowLoops) {
-            lp.pivot.scale.set(loopScaleX, loopScaleY, lerp(1.0, 0.42, pa));
-            lp.pivot.position.y = 0.02 - pa * 0.025 + Math.sin(pa * Math.PI) * 0.04;
-            lp.pivot.rotation.z = lp.sign * (pa * 0.22);
-          }
+          // 1. Metallic star bow lifts smoothly as a cohesive physical rosette, blooming gently as it rises
+          box1.bowGroup.position.y = (box1.lidTopY + 0.018) + pa * 0.14 + pb * 1.65;
+          box1.bowGroup.rotation.y = pb * 0.62;
+          box1.bowGroup.rotation.x = -pb * 0.24;
+          const bowScale = 1 + pa * 0.05 - pb * 0.10;
+          box1.bowGroup.scale.setScalar(bowScale);
 
-          // 2. Center knot loosens slightly in Phase A, then softens & lifts/fades in Phase B
-          const knotStretch = 1.0 + Math.sin(pa * Math.PI) * 0.18;
-          box1.knot.scale.set(
-            knotStretch * (1 - pb * 0.55),
-            lerp(1.0, 0.68, pa) * (1 - pb * 0.6),
-            knotStretch * (1 - pb * 0.55),
-          );
-          box1.knot.position.y = 0.09 + pa * 0.025 + pb * 0.32;
-          box1.knot.rotation.y = pa * 0.45 + pb * 0.8;
-          box1.silkKnotMat.opacity = clamp(1 - Math.max(0, (pb - 0.1) / 0.65), 0, 1);
-
-          // 3. The 2 loose ribbon tails pull outward, lengthen & flutter smoothly
-          for (const tail of box1.ribbonTails) {
-            const posAttr = tail.geo.attributes.position;
-            const bp = tail.basePos;
-            for (let vi = 0; vi < posAttr.count; vi++) {
-              const bi = vi * 3;
-              const u = tail.uVals[vi];
-              const bx = bp[bi];
-              const by = bp[bi + 1];
-              const bz = bp[bi + 2];
-
-              // Phase A pull-out & lengthening along tail direction
-              const stretch = pa * (0.36 + u * 0.92);
-              const pullLift = Math.sin(u * Math.PI) * pa * 0.16;
-              const flutterA = Math.sin(u * 6.5 - ribbonT * 10.5 + tail.sign) * 0.055 * pa * u;
-
-              // Phase B graceful streaming outward, sinusoidal silk wave & downward curl
-              const streamOut = pb * (0.55 + u * 1.65);
-              const silkWave = Math.sin(u * 7.8 - ribbonT * 12.0 + tail.sign * 1.3) * (0.14 + u * 0.18) * pb;
-              const droop = pb * pb * (0.28 + u * 1.42);
-              const flareX = tail.sign * pb * (0.25 + u * 0.85);
-
-              posAttr.array[bi] = bx + tail.dir.x * (stretch + streamOut) + flareX + silkWave * 0.65;
-              posAttr.array[bi + 1] = by + pullLift + Math.sin(pb * Math.PI) * 0.24 - droop + flutterA * 0.5 + silkWave * 0.45;
-              posAttr.array[bi + 2] = bz + tail.dir.z * (stretch + streamOut) + flutterA;
+          for (const tier of box1.bowTiers) {
+            const bloom = pa * 0.10 + pb * (0.14 + tier.tierIndex * 0.04);
+            for (const lp of tier.loops) {
+              lp.petal.rotation.z = lp.baseTilt - bloom;
             }
-            posAttr.needsUpdate = true;
-            tail.geo.computeVertexNormals();
           }
 
-          // 4. The 4 wrap-around cross-ribbons stay hugged in Phase A (slight tension shudder),
-          //    then peel fluidly away from the box faces in Phase B with silk-wave undulation!
+          // 2. Wide flat ribbon tails stay crisp & firm, flaring gently outward as the bow lifts
+          for (const tail of box1.ribbonTails) {
+            tail.mesh.position.set(
+              tail.sign * (pa * 0.04 + pb * 0.12),
+              pa * 0.02 + pb * 0.08,
+              pa * 0.04 + pb * 0.10,
+            );
+            tail.mesh.rotation.x = -(pa * 0.08 + pb * 0.28);
+            tail.mesh.rotation.z = tail.sign * (pa * 0.05 + pb * 0.14);
+          }
+
+          // 3. The 4 wide satin wrap-around bands slide cleanly outward & down as firm flat ribbons
           for (let si = 0; si < box1.wrapStrips.length; si++) {
             const st = box1.wrapStrips[si];
-            const posAttr = st.geo.attributes.position;
-            const bp = st.basePos;
-            const phaseOff = si * 1.57;
-
-            for (let vi = 0; vi < posAttr.count; vi++) {
-              const bi = vi * 3;
-              const u = st.uVals[vi]; // 0 at knot center -> 1 at box bottom wall
-              const bx = bp[bi];
-              const by = bp[bi + 1];
-              const bz = bp[bi + 2];
-
-              // Tiny anticipatory tug in Phase A near the center knot
-              const tug = pa * (1 - u) * 0.035 * Math.sin(ribbonT * 18.0 + phaseOff);
-
-              // Staggered peel starting from the knot (u=0) flowing outward to the wall end (u=1)
-              const peelLocal = clamp((pb * 1.38 - u * 0.38), 0, 1);
-              const peelE = easeOutCubic(peelLocal);
-              const outDist = peelE * (0.75 + u * 1.45);
-              const wave = Math.sin(u * 8.2 - ribbonT * 11.0 + phaseOff) * (0.14 + u * 0.14) * peelE;
-              const archLift = Math.sin(peelLocal * Math.PI) * (0.52 - u * 0.26);
-              const fallCurl = peelLocal * peelLocal * (0.35 + u * 1.25);
-
-              posAttr.array[bi] = bx + st.outward.x * outDist + st.side.x * wave;
-              posAttr.array[bi + 1] = by + tug + archLift - fallCurl + Math.cos(u * 7.0 - ribbonT * 9.5 + phaseOff) * 0.07 * peelE;
-              posAttr.array[bi + 2] = bz + st.outward.z * outDist + st.side.z * wave;
-            }
-            posAttr.needsUpdate = true;
-            st.geo.computeVertexNormals();
+            const outSlide = pa * 0.09 + pb * 0.88;
+            const dropY = pb * pb * 0.82;
+            st.mesh.position.set(
+              st.outward.x * outSlide,
+              pa * 0.02 - dropY,
+              st.outward.z * outSlide,
+            );
+            // Slight rigid tilt outward away from box wall as each band releases cleanly
+            st.mesh.rotation.set(
+              st.outward.z * (pa * 0.04 + pb * 0.22),
+              0,
+              -st.outward.x * (pa * 0.04 + pb * 0.22),
+            );
           }
 
-          // 5. Shimmering silk fade-out during Phase B
-          const silkAlpha = pb <= 0.22 ? 1 : clamp(1 - (pb - 0.22) / 0.78, 0, 1);
-          box1.silkMat.opacity = silkAlpha;
+          // 4. Clean shimmering fade-out of the metallic bow & satin wrap bands during Phase B
+          const bowAlpha = pb <= 0.26 ? 1 : clamp(1 - (pb - 0.26) / 0.74, 0, 1);
+          box1.foilBowMat.opacity = bowAlpha;
+          box1.silkMat.opacity = clamp(1 - Math.max(0, (pb - 0.12) / 0.76), 0, 1);
+          box1.silkKnotMat.opacity = bowAlpha;
 
-          // 6. Hanging Three Kings gift tag clears forward in +Z immediately on Tap 1
-          //    so the right ribbon tail never clips through the tag face, then drifts away & fades!
+          // 5. Hanging Three Kings gift tag glides forward & away cleanly
           const tagClear = easeOutCubic(clamp(p / 0.24, 0, 1));
           const tagDrift = easeInOutCubic(clamp((p - 0.16) / 0.84, 0, 1));
           box1.tagPivot.position.set(
-            0.32 + tagClear * 0.28 + tagDrift * 1.45,
-            0.06 + tagClear * 0.08 + Math.sin(tagDrift * Math.PI) * 0.30 - tagDrift * 1.32,
-            0.42 + tagClear * 0.42 + tagDrift * 0.88,
+            0.32 + tagClear * 0.26 + tagDrift * 1.25,
+            0.06 + tagClear * 0.06 - tagDrift * 1.18,
+            0.42 + tagClear * 0.38 + tagDrift * 0.78,
           );
-          box1.tagPivot.rotation.set(tagDrift * 0.75, tagClear * 0.18 + tagDrift * 1.05, Math.sin(t * 2.1) * 0.05 + tagDrift * 0.62);
-          const tagAlpha = clamp(1 - Math.max(0, (p - 0.42) / 0.56), 0, 1);
+          box1.tagPivot.rotation.set(tagDrift * 0.55, tagClear * 0.15 + tagDrift * 0.85, Math.sin(t * 2.1) * 0.05 + tagDrift * 0.45);
+          const tagAlpha = clamp(1 - Math.max(0, (p - 0.40) / 0.55), 0, 1);
           box1.tagMatFront.opacity = tagAlpha;
           box1.tagMatEdge.opacity = tagAlpha;
 
-          // 7. Continuous delicate gold dust motes trailing off the untying silk
+          // 6. Delicate gold sparkles trailing as the star bow lifts off
           ribbonDustTimer += dt;
-          if (p > 0.12 && p < 0.88 && ribbonDustTimer >= 0.075) {
+          if (p > 0.14 && p < 0.85 && ribbonDustTimer >= 0.085) {
             ribbonDustTimer = 0;
             const ang = Math.random() * TWO_PI;
-            const rad = 0.2 + pb * 1.45;
-            spawnBurst(new THREE.Vector3(Math.cos(ang) * rad, 1.05 - pb * 0.5, Math.sin(ang) * rad), {
-              count: 6,
+            const rad = 0.28 + pb * 0.95;
+            spawnBurst(new THREE.Vector3(Math.cos(ang) * rad, 1.15 + pb * 0.9, Math.sin(ang) * rad), {
+              count: 5,
               colors: [0xfff2c2, 0xffd268, 0xffffff],
-              speed: 1.35,
-              upBias: 0.45,
-              gravity: 1.4,
-              life: 0.78,
-              spread: 0.35,
+              speed: 1.15,
+              upBias: 0.4,
+              gravity: 1.25,
+              life: 0.72,
+              spread: 0.28,
             });
           }
 
