@@ -1,5 +1,5 @@
-import { createGift3DEngine } from './scene3d.js?v=11';
-import { createSoundEngine, TRACKS } from './audio.js?v=11';
+import { createGift3DEngine } from './scene3d.js?v=12';
+import { createSoundEngine, TRACKS } from './audio.js?v=12';
 
 /* =========================================================================
  * 1. Personalized Profiles (?p=g | ?p=ga | ?p=s)
@@ -714,23 +714,7 @@ function handlePhaseChange(phase, myToken) {
     return;
   }
 
-  if (phase === 'scratchFrontRevealed') {
-    state.flipping = false;
-    setImmersiveText('', '');
-    dom.btnFlip?.classList.remove('is-hidden');
-    vibrate([26, 36, 26]);
-    return;
-  }
-
-  if (phase === 'scratchBack') {
-    state.flipping = false;
-    dom.btnFlip?.classList.add('is-hidden');
-    setImmersiveText('', '');
-    vibrate(20);
-    return;
-  }
-
-  if (phase === 'scratchBackRevealed') {
+  if (phase === 'scratchFrontRevealed' || phase === 'scratchBackRevealed') {
     state.flipping = false;
     dom.btnFlip?.classList.add('is-hidden');
     setImmersiveText('', '');

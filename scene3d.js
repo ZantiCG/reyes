@@ -462,22 +462,51 @@ function drawThreeKingsCrest(ctx, cx, cy, scale, darkBronze, midBronze, highligh
     ctx.stroke();
   }
 
-  // Left & right slightly tucked royal crowns
-  drawMiniCrown(-26, 28, 32, 26, 2.3, 'rgba(92, 48, 8, 0.14)');
-  drawMiniCrown(26, 28, 32, 26, 2.3, 'rgba(92, 48, 8, 0.14)');
-  // Center hero royal crown slightly higher & overlapping
-  drawMiniCrown(0, 22, 42, 32, 2.9, 'rgba(255, 240, 190, 0.36)');
+  // Left & right tilted royal crowns flanking the sovereign center crown
+  ctx.save();
+  ctx.translate(-32, 20);
+  ctx.rotate(-0.22);
+  drawMiniCrown(0, 0, 30, 24, 2.2, 'rgba(92, 48, 8, 0.16)');
+  ctx.restore();
 
-  // Ornate lower baseline ribbon curve
+  ctx.save();
+  ctx.translate(32, 20);
+  ctx.rotate(0.22);
+  drawMiniCrown(0, 0, 30, 24, 2.2, 'rgba(92, 48, 8, 0.16)');
+  ctx.restore();
+
+  // Center hero royal crown slightly higher & overlapping
+  drawMiniCrown(0, 14, 40, 30, 2.8, 'rgba(255, 240, 190, 0.42)');
+
+  // Curved heraldic ribbon cartouche reading "SS. MM." beneath the 3 crowns
+  ctx.fillStyle = 'rgba(54, 24, 4, 0.14)';
   ctx.strokeStyle = darkBronze;
-  ctx.lineWidth = 2.0;
+  ctx.lineWidth = 1.9;
   ctx.beginPath();
-  ctx.moveTo(-48, 46);
-  ctx.quadraticCurveTo(0, 56, 48, 46);
+  ctx.moveTo(-46, 36);
+  ctx.quadraticCurveTo(0, 44, 46, 36);
+  ctx.lineTo(42, 56);
+  ctx.quadraticCurveTo(0, 64, -42, 56);
+  ctx.closePath();
+  ctx.fill();
   ctx.stroke();
 
-  // Tiny center accent jewel
-  drawFourPointStar(ctx, 0, 51, 5.2, darkBronze);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = darkBronze;
+  ctx.font = `700 17px ${FONT_SERIF}`;
+  drawTrackedText(ctx, 'SS. MM.', 0, 49, 2.6);
+
+  // Subtle symmetrical decorative bottom laurel curve & center star below the SS. MM. ribbon
+  ctx.strokeStyle = midBronze;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(-36, 62);
+  ctx.quadraticCurveTo(0, 72, 36, 62);
+  ctx.stroke();
+
+  // Tiny center accent jewel below the banner
+  drawFourPointStar(ctx, 0, 67, 4.6, darkBronze);
 
   ctx.restore();
 }
@@ -2049,11 +2078,11 @@ function createWaxSealTexture(initial) {
 // =========================================================================
 
 function paintFrontUnderCanvas(c) {
+  // Decorative luxury obsidian + gilded SS. MM. reverse face (non-scratchable back of 3D card)
   const w = c.width;
   const h = c.height;
   const ctx = c.getContext('2d');
 
-  // Deep royal obsidian-velvet backdrop
   const bg = ctx.createLinearGradient(0, 0, w, h);
   bg.addColorStop(0.0, '#12152a');
   bg.addColorStop(0.5, '#1b1b34');
@@ -2061,46 +2090,32 @@ function paintFrontUnderCanvas(c) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Warm champagne center glow
   const glow = ctx.createRadialGradient(w * 0.5, h * 0.48, 20, w * 0.5, h * 0.48, w * 0.46);
-  glow.addColorStop(0.0, 'rgba(245, 196, 81, 0.16)');
-  glow.addColorStop(0.6, 'rgba(212, 148, 34, 0.05)');
+  glow.addColorStop(0.0, 'rgba(245, 196, 81, 0.20)');
+  glow.addColorStop(0.6, 'rgba(212, 148, 34, 0.06)');
   glow.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
 
-  // Double gold pinstripe frame
-  ctx.strokeStyle = 'rgba(245, 196, 81, 0.50)';
+  ctx.strokeStyle = 'rgba(245, 196, 81, 0.58)';
   ctx.lineWidth = 4;
   ctx.strokeRect(28, 28, w - 56, h - 56);
-  ctx.strokeStyle = 'rgba(255, 232, 160, 0.22)';
+  ctx.strokeStyle = 'rgba(255, 232, 160, 0.24)';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(42, 42, w - 84, h - 84);
 
-  // Corner filigree flourishes (subtle champagne gold)
   drawFiligreeCorner(ctx, 44, 44, 1, 1, 'rgba(255, 224, 136, 0.56)', 'rgba(255, 224, 136, 0.28)');
   drawFiligreeCorner(ctx, w - 44, 44, -1, 1, 'rgba(255, 224, 136, 0.56)', 'rgba(255, 224, 136, 0.28)');
   drawFiligreeCorner(ctx, 44, h - 44, 1, -1, 'rgba(255, 224, 136, 0.56)', 'rgba(255, 224, 136, 0.28)');
   drawFiligreeCorner(ctx, w - 44, h - 44, -1, -1, 'rgba(255, 224, 136, 0.56)', 'rgba(255, 224, 136, 0.28)');
 
-  // Circular gold medallion holding pure vector flip-arrow icon (NO emoji)
-  const iconY = h * 0.365;
-  ctx.strokeStyle = 'rgba(255, 224, 136, 0.55)';
-  ctx.fillStyle = 'rgba(255, 214, 110, 0.08)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(w * 0.5, iconY, 64, 0, TWO_PI);
-  ctx.fill();
-  ctx.stroke();
+  drawThreeKingsCrest(ctx, w * 0.5, h * 0.44, 1.75, '#FFE59B', 'rgba(245, 200, 91, 0.65)', 'rgba(255, 245, 200, 0.45)');
 
-  drawFlipArrowIcon(ctx, w * 0.5, iconY, 44, '#FFE59B');
-
-  // Clean Outfit typography: strictly "Cara incorrecta"
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#FFE9A8';
-  ctx.font = `600 84px ${FONT_DISPLAY}`;
-  ctx.fillText('Cara incorrecta', w * 0.5, h * 0.665, w - 120);
+  ctx.font = `600 26px ${FONT_DISPLAY}`;
+  drawTrackedText(ctx, 'SS. MM. LOS REYES MAGOS DE ORIENTE', w * 0.5, h * 0.80, 5);
 }
 
 function paintBackUnderCanvas(c, profile) {
@@ -2185,7 +2200,7 @@ function paintBackUnderCanvas(c, profile) {
 
   ctx.fillStyle = '#FFF7DA';
   ctx.font = `700 26px ${FONT_DISPLAY}`;
-  drawTrackedText(ctx, 'LO ENCONTRASTE', w * 0.5, h * 0.24 + 1, 5);
+  drawTrackedText(ctx, 'REGALO DE ORIENTE', w * 0.5, h * 0.24 + 1, 5);
 
   // Center hero title: PAULO LONDRA
   ctx.font = `700 98px ${FONT_DISPLAY}`;
@@ -5038,13 +5053,19 @@ export function createGift3DEngine(containerEl) {
     const TEX_H = 640;
 
     function createFaceSurface(variant) {
+      // Single-sided scratch card: front directly reveals the Paulo Londra concert prize under gold foil;
+      // back is the decorative royal SS. MM. crest reverse!
       const underCanvas = createCanvas(TEX_W, TEX_H);
-      if (variant === 'back') paintBackUnderCanvas(underCanvas, profile);
+      if (variant === 'front') paintBackUnderCanvas(underCanvas, profile);
       else paintFrontUnderCanvas(underCanvas);
 
       const foilCanvas = createCanvas(TEX_W, TEX_H);
       const foilCtx = foilCanvas.getContext('2d', { willReadFrequently: true });
-      paintScratchFoilCanvas(foilCtx, TEX_W, TEX_H, variant, profile);
+      if (variant === 'front') {
+        paintScratchFoilCanvas(foilCtx, TEX_W, TEX_H, 'front', profile);
+      } else {
+        foilCtx.clearRect(0, 0, TEX_W, TEX_H);
+      }
 
       const compCanvas = createCanvas(TEX_W, TEX_H);
       const compCtx = compCanvas.getContext('2d');
@@ -5113,10 +5134,10 @@ export function createGift3DEngine(containerEl) {
       };
 
       const repaintFonts = () => {
-        if (variant === 'back') paintBackUnderCanvas(underCanvas, profile);
+        if (variant === 'front') paintBackUnderCanvas(underCanvas, profile);
         else paintFrontUnderCanvas(underCanvas);
-        if (!touched) {
-          paintScratchFoilCanvas(foilCtx, TEX_W, TEX_H, variant, profile);
+        if (variant === 'front' && !touched) {
+          paintScratchFoilCanvas(foilCtx, TEX_W, TEX_H, 'front', profile);
         }
         recomposite(currentAlpha);
       };
@@ -5355,28 +5376,12 @@ export function createGift3DEngine(containerEl) {
       if (isBack && backCleared) return;
 
       const ratio = getActiveCardSurface().measureRatio();
-      if (!isBack && ratio >= 0.42) {
+      if (!frontCleared && ratio >= 0.38) {
         frontCleared = true;
-        frontRevealedAt = performance.now();
-        pointerDownAfterReveal = false;
         frontFadeT = 0;
         isScratching = false;
-        phase = 'scratchFrontRevealed';
-        spawnBurst(new THREE.Vector3(0, 0, 0.25), {
-          count: 42,
-          colors: [0xffe796, 0xffc64b, 0xffffff],
-          speed: 2.8,
-          upBias: 1.1,
-          life: 0.9,
-        });
-        onSfx?.('troll');
-        onPhaseChange?.('scratchFrontRevealed');
-      } else if (isBack && ratio >= 0.38) {
-        backCleared = true;
-        backFadeT = 0;
-        isScratching = false;
         celebrateT = 0;
-        phase = 'scratchBackRevealed';
+        phase = 'scratchFrontRevealed';
 
         const goal = getScratchCardCameraGoal(true);
         camGoalPos.copy(goal.camPos);
@@ -5393,8 +5398,8 @@ export function createGift3DEngine(containerEl) {
           spread: 0.45,
         });
         onSfx?.('fanfare');
-        onPhaseChange?.('scratchBackRevealed');
-        scheduleTimer(() => onComplete?.(), 1050);
+        onPhaseChange?.('scratchFrontRevealed');
+        scheduleTimer(() => onComplete?.(), 1150);
       }
     }
 
@@ -5700,13 +5705,7 @@ export function createGift3DEngine(containerEl) {
     }
 
     function triggerFlipCard() {
-      if (disposed || phase !== 'scratchFrontRevealed' || scratchFlipped) return;
-      onUserInteract?.();
-      phase = 'scratchFlip';
-      flipT = 0;
-      isScratching = false;
-      isTiltDragging = false;
-      onSfx?.('flip');
+      // Single-sided scratch card: flipping disabled
     }
 
     function debugAdvance() {
@@ -6702,7 +6701,7 @@ export function createGift3DEngine(containerEl) {
           }
         }
 
-        if (phase === 'scratchBackRevealed') {
+        if (phase === 'scratchFrontRevealed' || phase === 'scratchBackRevealed') {
           celebrateT += dt;
           const cp = clamp(celebrateT / 0.95, 0, 1);
           targetTiltY = Math.sin(t * 2.2) * 0.14;
