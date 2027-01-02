@@ -1312,6 +1312,318 @@ function paintGiftTagCanvas(canvas, profile, variant = 'g') {
   ctx.fillStyle = theme.tagTextDark;
   ctx.font = `700 20px ${FONT_BODY}`;
   ctx.fillText('DE: SS. MM. LOS REYES MAGOS', 274, 240, 392);
+
+  // Subtle royal ornament echoing Gabriel's 3-symbol padlock sequence right on the outer gift tag
+  if (variant === 'g') {
+    drawLockSymbol(ctx, 0, 214, 270, 11, '#b88628');
+    drawLockSymbol(ctx, 1, 274, 270, 11, '#b88628');
+    drawLockSymbol(ctx, 2, 334, 270, 11, '#b88628');
+  }
+}
+
+// Shared crisp vector royal symbols for Gabriel's 3-padlock puzzle & wrapping clues (zero emojis!)
+// 0 = Estrella de Oriente, 1 = Luna Creciente, 2 = Corona Real, 3 = Sol Radiante
+function drawLockSymbol(ctx, symIdx, cx, cy, r, color = '#f6d478') {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  if (symIdx === 0) {
+    // 8-point Star of the East (4 long cardinal rays + 4 crisp diagonal rays)
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TWO_PI - Math.PI / 2;
+      const rad = i % 4 === 0 ? r : (i % 2 === 0 ? r * 0.62 : r * 0.28);
+      const x = Math.cos(a) * rad;
+      const y = Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  } else if (symIdx === 1) {
+    // Bold Crescent Moon (pure geometric two-arc path, no composite erasing!)
+    const R = r * 0.90;
+    const dx = r * 0.38;
+    const dy = -r * 0.14;
+    const rInner = r * 0.72;
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0.28 * Math.PI, 1.62 * Math.PI, false);
+    const x1 = Math.cos(1.62 * Math.PI) * R;
+    const y1 = Math.sin(1.62 * Math.PI) * R;
+    const x2 = Math.cos(0.28 * Math.PI) * R;
+    const y2 = Math.sin(0.28 * Math.PI) * R;
+    const a1 = Math.atan2(y1 - dy, x1 - dx);
+    const a2 = Math.atan2(y2 - dy, x2 - dx);
+    ctx.arc(dx, dy, Math.hypot(x1 - dx, y1 - dy), a1, a2, true);
+    ctx.closePath();
+    ctx.fill();
+    // Tiny companion star dot inside the crescent curve
+    ctx.beginPath();
+    ctx.arc(r * 0.34, -r * 0.10, r * 0.14, 0, TWO_PI);
+    ctx.fill();
+  } else if (symIdx === 2) {
+    // Royal 3-Peak Crown with base band and 3 pearl finials
+    const w = r * 0.92;
+    const h = r * 0.72;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.80, h * 0.52);
+    ctx.lineTo(-w * 0.94, -h * 0.44);
+    ctx.lineTo(-w * 0.42, h * 0.04);
+    ctx.lineTo(0, -h * 0.76);
+    ctx.lineTo(w * 0.42, h * 0.04);
+    ctx.lineTo(w * 0.94, -h * 0.44);
+    ctx.lineTo(w * 0.80, h * 0.52);
+    ctx.closePath();
+    ctx.fill();
+    // Base bar
+    ctx.fillRect(-w * 0.82, h * 0.64, w * 1.64, h * 0.24);
+    // 3 crown pearls
+    const pearls = [[-w * 0.94, -h * 0.56], [0, -h * 0.90], [w * 0.94, -h * 0.56]];
+    for (const [px, py] of pearls) {
+      ctx.beginPath();
+      ctx.arc(px, py, r * 0.13, 0, TWO_PI);
+      ctx.fill();
+    }
+  } else {
+    // Radiant Sun (bold central disc + 8 sharp triangular rays)
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.42, 0, TWO_PI);
+    ctx.fill();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TWO_PI;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.13, -r * 0.54);
+      ctx.lineTo(0, -r * 0.98);
+      ctx.lineTo(r * 0.13, -r * 0.54);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+}
+
+function createPadlockSymbolTexture(symIdx, unlocked = false) {
+  const size = 256;
+  const c = createCanvas(size, size);
+  const ctx = c.getContext('2d');
+
+  // Deep midnight-sapphire enamel dial face (turns emerald-gold when unlocked!)
+  const bg = ctx.createRadialGradient(128, 114, 16, 128, 128, 126);
+  if (unlocked) {
+    bg.addColorStop(0, '#145848');
+    bg.addColorStop(0.65, '#0c3630');
+    bg.addColorStop(1, '#071d1b');
+  } else {
+    bg.addColorStop(0, '#1a2c54');
+    bg.addColorStop(0.68, '#0c1630');
+    bg.addColorStop(1, '#060b18');
+  }
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  // Double engraved gold ring
+  ctx.strokeStyle = unlocked ? '#7ff5c8' : '#e6bc62';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(128, 128, 114, 0, TWO_PI);
+  ctx.stroke();
+
+  ctx.strokeStyle = unlocked ? 'rgba(127,245,200,0.45)' : 'rgba(245,212,130,0.38)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(128, 128, 98, 0, TWO_PI);
+  ctx.stroke();
+
+  // Soft radial glow behind symbol
+  const glow = ctx.createRadialGradient(128, 128, 8, 128, 128, 76);
+  glow.addColorStop(0, unlocked ? 'rgba(140,255,210,0.34)' : 'rgba(255,222,126,0.28)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, size, size);
+
+  drawLockSymbol(ctx, symIdx, 128, 128, 66, unlocked ? '#a4ffe0' : '#ffe28e');
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createRomanPlaqueTexture(roman) {
+  const c = createCanvas(160, 88);
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 160, 88);
+  g.addColorStop(0, '#131d36');
+  g.addColorStop(0.5, '#1d2b4d');
+  g.addColorStop(1, '#0e1629');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 160, 88);
+
+  ctx.strokeStyle = '#f2ca6b';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(5, 5, 150, 78);
+
+  ctx.fillStyle = '#ffe59c';
+  ctx.font = `700 48px ${FONT_DISPLAY}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(roman, 80, 47);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createWrappingClueSealTexture(roman, symIdx) {
+  const size = 512;
+  const c = createCanvas(size, size);
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+
+  // Subtle gilded royal wrapping foil frame stamped right onto the obsidian face
+  ctx.save();
+  ctx.translate(256, 256);
+
+  // Soft translucent obsidian-gold medallion backing
+  const bg = ctx.createRadialGradient(0, 0, 18, 0, 0, 206);
+  bg.addColorStop(0, 'rgba(248, 206, 108, 0.20)');
+  bg.addColorStop(0.68, 'rgba(18, 26, 48, 0.56)');
+  bg.addColorStop(1, 'rgba(10, 16, 30, 0)');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.arc(0, 0, 206, 0, TWO_PI);
+  ctx.fill();
+
+  // Outer ornate gilded border ring
+  ctx.strokeStyle = 'rgba(245, 208, 118, 0.92)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(0, 0, 186, 0, TWO_PI);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(245, 208, 118, 0.45)';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([10, 8]);
+  ctx.beginPath();
+  ctx.arc(0, 0, 168, 0, TWO_PI);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Corner diamond filigree marks at 4 cardinal points
+  ctx.fillStyle = '#f8d77e';
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TWO_PI;
+    ctx.save();
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(0, -196);
+    ctx.lineTo(8, -186);
+    ctx.lineTo(0, -176);
+    ctx.lineTo(-8, -186);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Roman numeral badge at top of seal (I, II, III)
+  ctx.fillStyle = '#ffe7a0';
+  ctx.font = `700 62px ${FONT_DISPLAY}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(roman, 0, -98);
+
+  // Thin gold divider line
+  ctx.strokeStyle = 'rgba(248, 215, 126, 0.65)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-64, -56);
+  ctx.lineTo(64, -56);
+  ctx.stroke();
+
+  // Large, unmistakable gilded target symbol
+  drawLockSymbol(ctx, symIdx, 0, 44, 86, '#ffe596');
+
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createTopLidGuideTexture() {
+  const size = 512;
+  const c = createCanvas(size, size);
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+
+  ctx.save();
+  ctx.translate(256, 256);
+
+  // Delicate royal Orient compass emblem pointing toward Right (I), Back (II), Left (III)
+  ctx.strokeStyle = 'rgba(245, 208, 118, 0.52)';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 126, 0, TWO_PI);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(245, 208, 118, 0.28)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 108, 0, TWO_PI);
+  ctx.stroke();
+
+  // Center tiny 8-point Orient compass star
+  drawLockSymbol(ctx, 0, 0, 0, 34, 'rgba(248, 218, 134, 0.72)');
+
+  // 3 gilded directional arrows + Roman labels matching the 3 side faces:
+  // Right (+X) = I, Top on canvas (-Z Back) = II, Left (-X) = III
+  const dirs = [
+    { label: 'I',   angle: 0 },
+    { label: 'II',  angle: -Math.PI / 2 },
+    { label: 'III', angle: Math.PI },
+  ];
+  ctx.fillStyle = '#f8d77e';
+  ctx.strokeStyle = 'rgba(248, 215, 126, 0.75)';
+  ctx.lineWidth = 3;
+  ctx.font = `700 40px ${FONT_DISPLAY}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  for (const d of dirs) {
+    const ux = Math.cos(d.angle);
+    const uy = Math.sin(d.angle);
+    // Arrow line outward from compass ring
+    ctx.beginPath();
+    ctx.moveTo(ux * 134, uy * 134);
+    ctx.lineTo(ux * 178, uy * 178);
+    ctx.stroke();
+    // Arrowhead
+    ctx.save();
+    ctx.translate(ux * 184, uy * 184);
+    ctx.rotate(d.angle);
+    ctx.beginPath();
+    ctx.moveTo(10, 0);
+    ctx.lineTo(-8, -8);
+    ctx.lineTo(-8, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    // Roman numeral inside the ring near that edge
+    ctx.fillText(d.label, ux * 74, uy * 74);
+  }
+
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function createAmethystTexture() {
@@ -3440,247 +3752,239 @@ export function createGift3DEngine(containerEl) {
       }
     }
 
-    // 4 LUMINOUS L-SHAPED SECURITY EDGE TAPES — ONE ON EVERY TOP EDGE!
-    // Solid physical thickness hugging strictly OUTSIDE the gold edge trim (0.8575) and
-    // stepping smoothly down to hug the obsidian panel (0.8425) with ZERO box penetration or air gap!
-    const EDGE_OFFSET = HALF + 0.052; // 0.862 — clean outward clearance above 0.8575 gold trim
-    const STRAP_W = 0.24;
-    const STRAP_LEN = 0.56;
-    const STRAP_THICK = 0.013;
-    const SEG_U = 16;
+    // 3 EMBOSSED GOLD-FOIL CLUE SEALS ON THE WRAPPING (Right=I:Star, Back=II:Moon, Left=III:Crown)
+    // Rotating the obsidian cube reveals the exact symbols for the 3 front brass padlocks!
+    const targetCode = [0, 1, 2]; // I: Estrella, II: Luna, III: Corona
+    const startCode = [3, 2, 0];  // I: Sol, II: Corona, III: Estrella (all 3 start locked)
+    const romanLabels = ['I', 'II', 'III'];
 
-    // Profile offset perpendicular to the face as distance `d` moves inward from the 90-deg edge crease:
-    // hugs outside gold trim (+0.008 at d<=0.065), then steps cleanly down onto the obsidian panel (-0.006 at d>=0.125)
-    function tapeContourHeight(d) {
-      if (d <= 0.065) return 0.008;
-      if (d >= 0.125) return -0.006;
-      const t = (d - 0.065) / 0.060;
-      const s = t * t * (3 - 2 * t);
-      return 0.008 + (-0.006 - 0.008) * s;
+    const sealPlaneGeo = trackGeo(new THREE.PlaneGeometry(1.18, 1.18));
+    const clueSealMats = [];
+    const sidePanelsForClues = [rightPanel, backPanel, leftPanel];
+    for (let ci = 0; ci < 3; ci++) {
+      const cTex = trackTex(createWrappingClueSealTexture(romanLabels[ci], targetCode[ci]));
+      const cMat = trackMat(new THREE.MeshStandardMaterial({
+        map: cTex,
+        emissive: new THREE.Color(0xf5c85c),
+        emissiveMap: cTex,
+        emissiveIntensity: 0.24,
+        roughness: 0.28,
+        metalness: 0.72,
+        transparent: true,
+        depthWrite: false,
+      }));
+      const sealMesh = new THREE.Mesh(sealPlaneGeo, cMat);
+      sealMesh.position.set(0, 0, 0.036);
+      sidePanelsForClues[ci].add(sealMesh);
+      clueSealMats.push(cMat);
     }
 
-    // Helper: creates a SOLID 3D segmented ribbon leg (top skin + underside + side rails + tip cap)
-    // anchored at the 90-deg crease (u=0) stretching along -Z ('top') or -Y ('side') so it both looks
-    // physically thick when intact and smoothly curls off when torn!
-    function createTapeLegGeo(width, length, segs, isTop) {
-      const verts = [];
-      const uvs = [];
-      const indices = [];
-      const hw = width / 2;
+    // Subtle royal compass guide stamped onto the top lid pointing toward I (Right), II (Back), III (Left)
+    const topGuideTex = trackTex(createTopLidGuideTexture());
+    const topGuideMat = trackMat(new THREE.MeshStandardMaterial({
+      map: topGuideTex,
+      emissive: new THREE.Color(0xf5c85c),
+      emissiveMap: topGuideTex,
+      emissiveIntensity: 0.16,
+      roughness: 0.3,
+      metalness: 0.7,
+      transparent: true,
+      depthWrite: false,
+    }));
+    const topGuideMesh = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1.24, 1.24)), topGuideMat);
+    topGuideMesh.position.set(0, 0, 0.036);
+    topPanel.add(topGuideMesh);
 
-      // 4 vertices per cross-section: 0=outer-left, 1=outer-right, 2=inner-left, 3=inner-right
-      for (let i = 0; i <= segs; i++) {
-        const u = i / segs;
-        const d = u * length;
-        const hOuter = tapeContourHeight(d) + STRAP_THICK;
-        const hInner = tapeContourHeight(d);
-        if (isTop) {
-          verts.push(
-            -hw, hOuter, -d,
-             hw, hOuter, -d,
-            -hw, hInner, -d,
-             hw, hInner, -d,
-          );
-        } else {
-          verts.push(
-            -hw, -d, hOuter,
-             hw, -d, hOuter,
-            -hw, -d, hInner,
-             hw, -d, hInner,
-          );
-        }
-        uvs.push(0, u, 1, u, 0, u, 1, u);
+    // 3 SCULPTED 3D GOLDEN BRASS PADLOCKS WITH SYMBOL DIALS ON THE FRONT FACE!
+    const padlocksGroup = new THREE.Group();
+    group.add(padlocksGroup);
 
-        if (i < segs) {
-          const c = i * 4;
-          const n = (i + 1) * 4;
-          if (isTop) {
-            // Outer face (+Y), inner face (-Y), left rail (-X), right rail (+X)
-            indices.push(c + 0, c + 1, n + 0, c + 1, n + 1, n + 0);
-            indices.push(c + 2, n + 2, c + 3, c + 3, n + 2, n + 3);
-            indices.push(c + 0, n + 0, c + 2, c + 2, n + 0, n + 2);
-            indices.push(c + 1, c + 3, n + 1, c + 3, n + 3, n + 1);
-          } else {
-            // Outer face (+Z), inner face (-Z), left rail (-X), right rail (+X)
-            indices.push(c + 0, n + 0, c + 1, c + 1, n + 0, n + 1);
-            indices.push(c + 2, c + 3, n + 2, c + 3, n + 3, n + 2);
-            indices.push(c + 0, c + 2, n + 0, c + 2, n + 2, n + 0);
-            indices.push(c + 1, n + 1, c + 3, c + 3, n + 1, n + 3);
-          }
-        }
-      }
+    // Sleek gilded horizontal clasp bar along the front upper seam holding the 3 padlock hasps
+    const claspBar = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(1.38, 0.072, 0.056)),
+      goldMat,
+    );
+    claspBar.position.set(0, 0.45, HALF + 0.044);
+    padlocksGroup.add(claspBar);
 
-      // Close far tip end-cap (i = segs)
-      const end = segs * 4;
-      if (isTop) {
-        indices.push(end + 0, end + 1, end + 2, end + 1, end + 3, end + 2);
-      } else {
-        indices.push(end + 0, end + 2, end + 1, end + 1, end + 2, end + 3);
-      }
+    // Pre-rendered textures for all 4 symbols (locked navy-gold + unlocked emerald-gold)
+    const symTexturesLocked = [0, 1, 2, 3].map((i) => trackTex(createPadlockSymbolTexture(i, false)));
+    const symTexturesUnlocked = [0, 1, 2, 3].map((i) => trackTex(createPadlockSymbolTexture(i, true)));
 
-      const geo = trackGeo(new THREE.BufferGeometry());
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      geo.setIndex(indices);
-      geo.computeVertexNormals();
-      return { geo, basePos: new Float32Array(verts) };
-    }
+    // Smooth circular radial glow aura for 5s idle hint
+    const haloCanvas = document.createElement('canvas');
+    haloCanvas.width = 128;
+    haloCanvas.height = 128;
+    const hCtx = haloCanvas.getContext('2d');
+    const hGrad = hCtx.createRadialGradient(64, 64, 4, 64, 64, 58);
+    hGrad.addColorStop(0.0, 'rgba(255,232,150,0.92)');
+    hGrad.addColorStop(0.45, 'rgba(255,204,92,0.38)');
+    hGrad.addColorStop(0.80, 'rgba(255,180,60,0.06)');
+    hGrad.addColorStop(1.0, 'rgba(255,180,60,0.0)');
+    hCtx.fillStyle = hGrad;
+    hCtx.fillRect(0, 0, 128, 128);
+    const lockHaloTex = trackTex(new THREE.CanvasTexture(haloCanvas));
 
-    const creaseBarGeo = trackGeo(new THREE.CylinderGeometry(0.017, 0.017, STRAP_W + 0.008, 14));
-    creaseBarGeo.rotateZ(Math.PI / 2);
+    const brassBodyMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0xeac05e,
+      roughness: 0.22,
+      metalness: 0.94,
+      envMapIntensity: 1.7,
+    }));
+    const darkBronzeMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0x3b2c16,
+      roughness: 0.36,
+      metalness: 0.84,
+    }));
+    const shackleMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0xf4dca0,
+      roughness: 0.16,
+      metalness: 0.96,
+      envMapIntensity: 1.85,
+    }));
 
-    // Soft feathered Gaussian glow planes (reach exact 0-alpha at all 4 borders!)
-    const auraTopGeo = trackGeo(new THREE.PlaneGeometry(STRAP_W + 0.28, STRAP_LEN + 0.18));
-    auraTopGeo.rotateX(-Math.PI / 2);
-    const auraSideGeo = trackGeo(new THREE.PlaneGeometry(STRAP_W + 0.28, STRAP_LEN + 0.18));
-    const creaseGlowGeo = trackGeo(new THREE.PlaneGeometry(STRAP_W + 0.28, 0.24));
-    creaseGlowGeo.rotateX(-Math.PI / 4);
+    const lockBodyGeo = trackGeo(new THREE.BoxGeometry(0.37, 0.40, 0.125));
+    const lockTrimGeo = trackGeo(new THREE.BoxGeometry(0.39, 0.42, 0.088));
+    const shackleArchGeo = trackGeo(new THREE.TorusGeometry(0.098, 0.022, 10, 22, Math.PI));
+    const shackleLegGeo = trackGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.15, 10));
+    const haspLoopGeo = trackGeo(new THREE.TorusGeometry(0.056, 0.018, 8, 18));
+    const dialRimGeo = trackGeo(new THREE.TorusGeometry(0.142, 0.018, 10, 28));
+    const dialFaceGeo = trackGeo(new THREE.CircleGeometry(0.136, 28));
+    const plaqueGeo = trackGeo(new THREE.PlaneGeometry(0.23, 0.115));
+    const lockAuraGeo = trackGeo(new THREE.PlaneGeometry(0.64, 0.64));
+    const lockHitGeo = trackGeo(new THREE.BoxGeometry(0.45, 0.68, 0.36));
+    const lockHitMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
 
-    // Generous invisible L-shaped raycast hitbox along both legs of each top edge
-    const hitTopGeo = trackGeo(new THREE.BoxGeometry(0.62, 0.28, 0.72));
-    const hitSideGeo = trackGeo(new THREE.BoxGeometry(0.62, 0.72, 0.28));
-    const hitMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
-
-    const edgeConfigs = [
-      // Tape 0: Front-Top Edge
-      {
-        id: 0,
-        pos: new THREE.Vector3(0, EDGE_OFFSET, EDGE_OFFSET),
-        rotY: 0,
-        burstDir: new THREE.Vector3(0, 1, 1).normalize(),
-      },
-      // Tape 1: Right-Top Edge
-      {
-        id: 1,
-        pos: new THREE.Vector3(EDGE_OFFSET, EDGE_OFFSET, 0),
-        rotY: Math.PI / 2,
-        burstDir: new THREE.Vector3(1, 1, 0).normalize(),
-      },
-      // Tape 2: Back-Top Edge
-      {
-        id: 2,
-        pos: new THREE.Vector3(0, EDGE_OFFSET, -EDGE_OFFSET),
-        rotY: Math.PI,
-        burstDir: new THREE.Vector3(0, 1, -1).normalize(),
-      },
-      // Tape 3: Left-Top Edge
-      {
-        id: 3,
-        pos: new THREE.Vector3(-EDGE_OFFSET, EDGE_OFFSET, 0),
-        rotY: -Math.PI / 2,
-        burstDir: new THREE.Vector3(-1, 1, 0).normalize(),
-      },
-    ];
-
-    const seals = [];
+    const padlockXs = [-0.46, 0.0, 0.46];
+    const padlocks = [];
     const hitTargets = [];
 
-    for (const cfg of edgeConfigs) {
-      const anchor = new THREE.Group();
-      anchor.position.copy(cfg.pos);
-      anchor.rotation.y = cfg.rotY;
-      group.add(anchor);
+    for (let pi = 0; pi < 3; pi++) {
+      const px = padlockXs[pi];
+      const lockAnchor = new THREE.Group();
+      lockAnchor.position.set(px, 0.08, HALF + 0.082);
+      padlocksGroup.add(lockAnchor);
 
-      // Unique materials per tape: calm satin initially; rhythmic blink glow kicks in after 5s!
-      const tapeMat = trackMat(new THREE.MeshStandardMaterial({
-        map: tapeTex,
-        color: 0xe6f4ff,
-        emissive: new THREE.Color(0x38d2ff),
-        emissiveIntensity: 0.06,
+      // Roman numeral plaque (I, II, III) mounted right above the clasp bar
+      const plaqueTex = trackTex(createRomanPlaqueTexture(romanLabels[pi]));
+      const plaqueMesh = new THREE.Mesh(
+        plaqueGeo,
+        trackMat(new THREE.MeshStandardMaterial({
+          map: plaqueTex,
+          roughness: 0.28,
+          metalness: 0.6,
+        })),
+      );
+      plaqueMesh.position.set(0, 0.59, -0.028);
+      lockAnchor.add(plaqueMesh);
+
+      // Brass hasp staple hooking the shackle to the clasp bar
+      const haspLoop = new THREE.Mesh(haspLoopGeo, goldMat);
+      haspLoop.rotation.y = Math.PI / 2;
+      haspLoop.position.set(0, 0.37, -0.02);
+      lockAnchor.add(haspLoop);
+
+      // Shackle pivot (anchored at right leg base so when unlocked it pops UP & swings open!)
+      const shacklePivot = new THREE.Group();
+      shacklePivot.position.set(0.098, 0.20, 0);
+      lockAnchor.add(shacklePivot);
+
+      const arch = new THREE.Mesh(shackleArchGeo, shackleMat);
+      arch.position.set(-0.098, 0.14, 0);
+      shacklePivot.add(arch);
+
+      const rightLeg = new THREE.Mesh(shackleLegGeo, shackleMat);
+      rightLeg.position.set(0, 0.07, 0);
+      shacklePivot.add(rightLeg);
+
+      const leftLeg = new THREE.Mesh(shackleLegGeo, shackleMat);
+      leftLeg.position.set(-0.196, 0.07, 0);
+      shacklePivot.add(leftLeg);
+
+      // Solid brass padlock body + dark bronze chamfer bevel
+      const bodyGroup = new THREE.Group();
+      lockAnchor.add(bodyGroup);
+      bodyGroup.add(new THREE.Mesh(lockTrimGeo, darkBronzeMat));
+      bodyGroup.add(new THREE.Mesh(lockBodyGeo, brassBodyMat));
+
+      // Interactive front symbol dial medallion
+      const dialPivot = new THREE.Group();
+      dialPivot.position.set(0, -0.01, 0.068);
+      bodyGroup.add(dialPivot);
+
+      const dialRimMat = trackMat(new THREE.MeshStandardMaterial({
+        color: 0xf7d67e,
+        emissive: new THREE.Color(0xffc84a),
+        emissiveIntensity: 0.14,
+        roughness: 0.18,
+        metalness: 0.92,
+      }));
+      dialPivot.add(new THREE.Mesh(dialRimGeo, dialRimMat));
+
+      const dialFaceMat = trackMat(new THREE.MeshStandardMaterial({
+        map: symTexturesLocked[startCode[pi]],
+        emissive: new THREE.Color(0xffdc80),
+        emissiveMap: symTexturesLocked[startCode[pi]],
+        emissiveIntensity: 0.22,
         roughness: 0.24,
-        metalness: 0.72,
-        envMapIntensity: 1.25,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.99,
+        metalness: 0.45,
       }));
+      const dialFace = new THREE.Mesh(dialFaceGeo, dialFaceMat);
+      dialFace.position.z = 0.004;
+      dialPivot.add(dialFace);
 
-      const creaseMat = trackMat(new THREE.MeshStandardMaterial({
-        color: 0xf4cf76,
-        emissive: new THREE.Color(0x52c8ff),
-        emissiveIntensity: 0.08,
-        roughness: 0.22,
-        metalness: 0.85,
-        transparent: true,
-        opacity: 0.98,
-      }));
-
+      // Soft circular idle hint halo
       const auraMat = trackMat(new THREE.MeshBasicMaterial({
-        map: auraTex,
-        color: 0x4fd2ff,
+        map: lockHaloTex,
+        color: 0xffd770,
         transparent: true,
         opacity: 0.0,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       }));
+      const aura = new THREE.Mesh(lockAuraGeo, auraMat);
+      aura.position.set(0, 0.02, -0.042);
+      lockAnchor.add(aura);
 
-      // Top leg hugging the top lid face (peels upward & curls back across the lid!)
-      const topLegData = createTapeLegGeo(STRAP_W, STRAP_LEN, SEG_U, true);
-      const topHalf = new THREE.Group();
-      anchor.add(topHalf);
-      const topLegMesh = new THREE.Mesh(topLegData.geo, tapeMat);
-      topHalf.add(topLegMesh);
+      const hit = new THREE.Mesh(lockHitGeo, lockHitMat);
+      hit.position.set(0, 0.12, 0.04);
+      hit.userData.padlockIndex = pi;
+      lockAnchor.add(hit);
+      hitTargets.push(hit);
 
-      const auraTop = new THREE.Mesh(auraTopGeo, auraMat);
-      auraTop.position.set(0, 0.022, -STRAP_LEN * 0.48);
-      topHalf.add(auraTop);
-
-      // Side leg descending down the cube wall (peels outward & curls downward!)
-      const sideLegData = createTapeLegGeo(STRAP_W, STRAP_LEN, SEG_U, false);
-      const sideHalf = new THREE.Group();
-      anchor.add(sideHalf);
-      const sideLegMesh = new THREE.Mesh(sideLegData.geo, tapeMat);
-      sideHalf.add(sideLegMesh);
-
-      const auraSide = new THREE.Mesh(auraSideGeo, auraMat);
-      auraSide.position.set(0, -STRAP_LEN * 0.48, 0.022);
-      sideHalf.add(auraSide);
-
-      // Smooth 90-degree crease seal ridge + soft feathered diagonal glow halo (hidden until 5s blink)
-      const creaseBar = new THREE.Mesh(creaseBarGeo, creaseMat);
-      creaseBar.position.set(0, 0.011, 0.011);
-      anchor.add(creaseBar);
-
-      const creaseGlow = new THREE.Mesh(creaseGlowGeo, auraMat);
-      creaseGlow.position.set(0, 0.028, 0.028);
-      creaseGlow.visible = false;
-      anchor.add(creaseGlow);
-
-      // Generous invisible L-shaped hitboxes so tapping either leg on mobile or desktop is effortless
-      const hitTop = new THREE.Mesh(hitTopGeo, hitMat);
-      hitTop.position.set(0, 0.04, -STRAP_LEN * 0.45);
-      hitTop.userData.sealIndex = cfg.id;
-      anchor.add(hitTop);
-
-      const hitSide = new THREE.Mesh(hitSideGeo, hitMat);
-      hitSide.position.set(0, -STRAP_LEN * 0.45, 0.04);
-      hitSide.userData.sealIndex = cfg.id;
-      anchor.add(hitSide);
-
-      hitTargets.push(hitTop, hitSide);
-
-      seals.push({
-        cfg,
-        anchor,
-        topHalf,
-        sideHalf,
-        topLegData,
-        sideLegData,
-        creaseBar,
-        creaseGlow,
-        auraTop,
-        auraSide,
-        tapeMat,
-        creaseMat,
+      padlocks.push({
+        id: pi,
+        lockAnchor,
+        bodyGroup,
+        shacklePivot,
+        dialPivot,
+        dialRimMat,
+        dialFaceMat,
+        aura,
         auraMat,
-        hits: [hitTop, hitSide],
-        broken: false,
-        breakT: 0,
+        hit,
+        currentSym: startCode[pi],
+        targetSym: targetCode[pi],
+        spinAnim: 0,
+        poppedBurst: false,
       });
     }
 
-    return { variant: 'tapes', group, facePivots, seals, hitTargets };
+    return {
+      variant: 'padlocks',
+      group,
+      facePivots,
+      padlocksGroup,
+      padlocks,
+      clueSealMats,
+      topGuideMat,
+      symTexturesLocked,
+      symTexturesUnlocked,
+      padlocksSolved: false,
+      padlockUnlockT: 0,
+      hitTargets,
+    };
   }
 
   // =========================================================================
@@ -4191,37 +4495,42 @@ export function createGift3DEngine(containerEl) {
     const wheelHub = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.13, 0.055, 6)), bronzeMat);
     wheelGroup.add(wheelHub);
 
-    // 3 Status indicator jewels on the top lid (one facing each coupled lever face so user sees
-    // coupled state changes at a glance from above too!)
-    const lidLedGeo = trackGeo(new THREE.SphereGeometry(0.056, 14, 12));
-    const lidLedBezelGeo = trackGeo(new THREE.TorusGeometry(0.068, 0.015, 8, 18));
+    // 3 Orientation status bar indicators on the top lid (aligned radially for Vertical-target faces
+    // and tangentially for Horizontal-target faces, glowing amber when misaligned vs ice-blue when aligned!)
+    const targetVerticals = [true, false, true];   // Face 0: Vertical (|), Face 2: Horizontal (-), Face 4: Vertical (|)
+    const initialVerticals = [false, false, true]; // Start: [H (misaligned), H (aligned), V (aligned)] -> 3 clean coupled steps!
+    const lidBarGeo = trackGeo(new THREE.BoxGeometry(0.056, 0.024, 0.165));
+    const lidBarFrameGeo = trackGeo(new THREE.BoxGeometry(0.088, 0.018, 0.195));
     const lidLeds = [];
-    const initialStates = [false, true, true]; // Lever 0 closed, 1 & 2 open -> toggling 0 closes 1, toggling 1 closes 2, toggling 2 solves all 3!
 
     for (let li = 0; li < 3; li++) {
       const fAngle = ((li * 2) / SIDES) * TWO_PI; // faces 0, 2, 4
+      const aligned = initialVerticals[li] === targetVerticals[li];
       const ledMat = trackMat(new THREE.MeshStandardMaterial({
-        color: initialStates[li] ? 0x72dcff : 0xf59e0b,
-        emissive: new THREE.Color(initialStates[li] ? 0x46c8ff : 0xf59e0b),
-        emissiveIntensity: initialStates[li] ? 1.0 : 0.65,
+        color: aligned ? 0x72dcff : 0xf59e0b,
+        emissive: new THREE.Color(aligned ? 0x46c8ff : 0xf59e0b),
+        emissiveIntensity: aligned ? 1.0 : 0.65,
         roughness: 0.16,
         metalness: 0.25,
       }));
       const ledPosX = Math.sin(fAngle) * 0.62;
       const ledPosZ = Math.cos(fAngle) * 0.62;
-      const bezel = new THREE.Mesh(lidLedBezelGeo, bronzeMat);
-      bezel.rotation.x = Math.PI / 2;
-      bezel.position.set(ledPosX, 0.105, ledPosZ);
-      lidGroup.add(bezel);
-      const ledMesh = new THREE.Mesh(lidLedGeo, ledMat);
-      ledMesh.scale.set(1, 0.55, 1);
-      ledMesh.position.set(ledPosX, 0.112, ledPosZ);
-      lidGroup.add(ledMesh);
+      const barRotY = fAngle + (targetVerticals[li] ? 0 : Math.PI / 2);
+
+      const frame = new THREE.Mesh(lidBarFrameGeo, bronzeMat);
+      frame.position.set(ledPosX, 0.104, ledPosZ);
+      frame.rotation.y = barRotY;
+      lidGroup.add(frame);
+
+      const barMesh = new THREE.Mesh(lidBarGeo, ledMat);
+      barMesh.position.set(ledPosX, 0.114, ledPosZ);
+      barMesh.rotation.y = barRotY;
+      lidGroup.add(barMesh);
       lidLeds.push(ledMat);
     }
 
-    // 3 Coupled Mechanical Levers on alternating faces (0 deg, 120 deg, 240 deg -> indices 0, 2, 4)
-    // Coupling matrix (invertible over Z2^3): Lever 0 toggles {0,1}, Lever 1 toggles {1,2}, Lever 2 toggles {2}!
+    // 3 Lateral Vertical/Horizontal Alignment Dials (Ruletas) on alternating faces (0 deg, 120 deg, 240 deg)
+    // Gentle gear coupling (invertible over Z2^3): Ruleta 0 flips {0,1}, Ruleta 1 flips {1,2}, Ruleta 2 flips {2}!
     const lockFaces = [0, 2, 4];
     const leverCouplings = [
       [0, 1],
@@ -4231,16 +4540,19 @@ export function createGift3DEngine(containerEl) {
     const bezelGeo = trackGeo(new THREE.TorusGeometry(0.285, 0.036, 12, 32));
     const backDiscGeo = trackGeo(new THREE.CylinderGeometry(0.265, 0.275, 0.038, 28));
     backDiscGeo.rotateX(Math.PI / 2);
-    const tickGeo = trackGeo(new THREE.BoxGeometry(0.046, 0.105, 0.024));
-    const leverBarGeo = trackGeo(new THREE.BoxGeometry(0.082, 0.48, 0.044));
-    const leverKnobGeo = trackGeo(new THREE.SphereGeometry(0.068, 14, 12));
-    const leverTipGeo = trackGeo(new THREE.CylinderGeometry(0.056, 0.056, 0.052, 12));
-    leverTipGeo.rotateX(Math.PI / 2);
+    // Wall target alignment rail brackets + recessed glowing groove strips (Vertical | vs Horizontal -)
+    const railBaseGeo = trackGeo(new THREE.BoxGeometry(0.092, 0.155, 0.030));
+    const railGlowGeo = trackGeo(new THREE.BoxGeometry(0.034, 0.140, 0.038));
+    // Precision rotating dial crossbar (rotates cleanly 90 deg between Vertical 0 and Horizontal PI/2!)
+    const dialBarGeo = trackGeo(new THREE.BoxGeometry(0.092, 0.50, 0.046));
+    const dialStripGeo = trackGeo(new THREE.BoxGeometry(0.034, 0.44, 0.054));
+    const dialEndLugGeo = trackGeo(new THREE.CylinderGeometry(0.058, 0.058, 0.054, 14));
+    dialEndLugGeo.rotateX(Math.PI / 2);
     const hubCapGeo = trackGeo(new THREE.CylinderGeometry(0.105, 0.115, 0.062, 16));
     hubCapGeo.rotateX(Math.PI / 2);
-    const coreGeo = trackGeo(new THREE.CircleGeometry(0.072, 24));
+    const coreGeo = trackGeo(new THREE.CircleGeometry(0.068, 24));
     const auraGeo = trackGeo(new THREE.PlaneGeometry(0.92, 0.92));
-    const hitGeo = trackGeo(new THREE.SphereGeometry(0.44, 12, 12));
+    const hitGeo = trackGeo(new THREE.SphereGeometry(0.46, 12, 12));
     const hitMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
 
     const dials = [];
@@ -4249,6 +4561,9 @@ export function createGift3DEngine(containerEl) {
     for (let di = 0; di < lockFaces.length; di++) {
       const fIdx = lockFaces[di];
       const facePivot = faceWrappers[fIdx];
+      const targetV = targetVerticals[di];
+      const startV = initialVerticals[di];
+      const startAligned = startV === targetV;
 
       const dialAnchor = new THREE.Group();
       dialAnchor.position.set(0, HALF_H, wallT * 0.5 + 0.012);
@@ -4269,37 +4584,40 @@ export function createGift3DEngine(containerEl) {
       bezel.position.z = 0.022;
       dialAnchor.add(bezel);
 
-      // Vertical alignment target slot ticks at 12 o'clock & 6 o'clock
+      // Target orientation alignment rails carved on the wall (top+bottom for Vertical |, left+right for Horizontal -)
       const tickMat = trackMat(new THREE.MeshStandardMaterial({
-        color: 0xd9a84e,
-        emissive: new THREE.Color(0xf59e0b),
-        emissiveIntensity: 0.15,
-        roughness: 0.25,
-        metalness: 0.85,
+        color: startAligned ? 0x72dcff : 0xf59e0b,
+        emissive: new THREE.Color(startAligned ? 0x46c8ff : 0xf59e0b),
+        emissiveIntensity: startAligned ? 0.92 : 0.32,
+        roughness: 0.22,
+        metalness: 0.4,
       }));
-      const topTick = new THREE.Mesh(tickGeo, tickMat);
-      topTick.position.set(0, 0.34, 0.036);
-      dialAnchor.add(topTick);
-      const botTick = new THREE.Mesh(tickGeo, tickMat);
-      botTick.position.set(0, -0.34, 0.036);
-      dialAnchor.add(botTick);
+      const railGroup = new THREE.Group();
+      railGroup.rotation.z = targetV ? 0 : Math.PI / 2;
+      dialAnchor.add(railGroup);
 
-      // Rotating mechanical lever arm (45° tilted = locked amber, 0° vertical = unlocked ice-blue)
-      const startOpen = initialStates[di];
+      for (const sgn of [1, -1]) {
+        const rb = new THREE.Mesh(railBaseGeo, bronzeMat);
+        rb.position.set(0, sgn * 0.365, 0.022);
+        railGroup.add(rb);
+        const rg = new THREE.Mesh(railGlowGeo, tickMat);
+        rg.position.set(0, sgn * 0.365, 0.028);
+        railGroup.add(rg);
+      }
+
+      // Precision rotating crossbar dial (0 rad = Vertical |, PI/2 rad = Horizontal -)
       const leverPivot = new THREE.Group();
       leverPivot.position.z = 0.044;
-      leverPivot.rotation.z = startOpen ? 0 : Math.PI / 3.4;
+      leverPivot.rotation.z = startV ? 0 : Math.PI / 2;
       dialAnchor.add(leverPivot);
 
-      const leverBar = new THREE.Mesh(leverBarGeo, bronzeMat);
-      leverPivot.add(leverBar);
+      leverPivot.add(new THREE.Mesh(dialBarGeo, bronzeMat));
 
-      // Tactile 3D protruding handle knob at the top of the lever so it unmistakably reads as a physical lever!
-      const handleKnob = new THREE.Mesh(leverKnobGeo, bronzeMat);
-      handleKnob.position.set(0, 0.23, 0.042);
-      leverPivot.add(handleKnob);
+      const tipTop = new THREE.Mesh(dialEndLugGeo, bronzeMat);
+      tipTop.position.y = 0.22;
+      leverPivot.add(tipTop);
 
-      const tipBot = new THREE.Mesh(leverTipGeo, bronzeMat);
+      const tipBot = new THREE.Mesh(dialEndLugGeo, bronzeMat);
       tipBot.position.y = -0.22;
       leverPivot.add(tipBot);
 
@@ -4307,19 +4625,23 @@ export function createGift3DEngine(containerEl) {
       hubCap.position.z = 0.012;
       leverPivot.add(hubCap);
 
-      // Glowing inner jewel core: amber-locked -> luminous ice-blue unlocked!
+      // Luminous centerline bar strip + central jewel core (amber = misaligned, ice-blue = aligned with rails!)
       const coreMat = trackMat(new THREE.MeshStandardMaterial({
-        color: startOpen ? 0x72dcff : 0xf59e0b,
-        emissive: new THREE.Color(startOpen ? 0x46c8ff : 0xf59e0b),
-        emissiveIntensity: startOpen ? 1.0 : 0.65,
+        color: startAligned ? 0x72dcff : 0xf59e0b,
+        emissive: new THREE.Color(startAligned ? 0x46c8ff : 0xf59e0b),
+        emissiveIntensity: startAligned ? 1.0 : 0.65,
         roughness: 0.14,
         metalness: 0.2,
       }));
+      const stripMesh = new THREE.Mesh(dialStripGeo, coreMat);
+      stripMesh.position.z = 0.008;
+      leverPivot.add(stripMesh);
+
       const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-      coreMesh.position.z = 0.046;
+      coreMesh.position.z = 0.048;
       leverPivot.add(coreMesh);
 
-      // Soft blinking glow aura (shows after 5s idle on the optimal lever to pull!)
+      // Soft blinking glow aura (shows after 5s idle on the optimal ruleta to rotate!)
       const auraMat = trackMat(new THREE.MeshBasicMaterial({
         map: ringGlowTex,
         color: 0xffc85a,
@@ -4350,8 +4672,10 @@ export function createGift3DEngine(containerEl) {
         auraMat,
         hit,
         coupled: leverCouplings[di],
-        unlocked: startOpen,
-        animVal: startOpen ? 1 : 0, // Smooth bidirectional lever position (0=closed, 1=open)
+        targetVertical: targetV,
+        isVertical: startV,
+        unlocked: startAligned,
+        animAngle: startV ? 0 : Math.PI / 2,
         flashT: 0,
       });
     }
@@ -5147,35 +5471,51 @@ export function createGift3DEngine(containerEl) {
       camGoalLook.copy(envGoal.lookPos);
     }
 
-    function breakBox2Seal(sealObj) {
-      if (phase !== 'box2' || box2.variant !== 'tapes' || !sealObj || sealObj.broken) return;
+    function cycleBox2Padlock(padlockObj) {
+      if (phase !== 'box2' || box2.variant !== 'padlocks' || !padlockObj || box2.padlocksSolved) return;
       onUserInteract?.();
-      sealObj.broken = true;
-      sealObj.breakT = 0;
-      if (sealObj.hits) {
-        for (const h of sealObj.hits) h.visible = false;
-      }
-      box2Broken++;
-      box2HintElapsed = 0; // Reset 5s idle glow hint timer after each broken tape!
+      box2HintElapsed = 0;
 
-      // Short tactile shake impulse ONLY — NEVER modifies orbit.targetX / orbit.targetY!
-      box2ShakeT = 0.24;
+      padlockObj.currentSym = (padlockObj.currentSym + 1) % 4;
+      padlockObj.spinAnim = 1.0;
 
+      const tex = box2.symTexturesLocked[padlockObj.currentSym];
+      padlockObj.dialFaceMat.map = tex;
+      padlockObj.dialFaceMat.emissiveMap = tex;
+      padlockObj.dialFaceMat.needsUpdate = true;
+
+      box2ShakeT = 0.14;
       const wp = new THREE.Vector3();
-      sealObj.creaseBar.getWorldPosition(wp);
+      padlockObj.dialPivot.getWorldPosition(wp);
       spawnBurst(wp, {
-        count: 54,
-        colors: [0x6ce2ff, 0xffe48e, 0xffffff, 0x4bc8ff],
-        speed: 3.2,
-        upBias: 1.15,
-        life: 1.05,
-        spread: 0.22,
+        count: 24,
+        colors: [0xffe48e, 0xf4c45c, 0xffffff],
+        speed: 2.2,
+        upBias: 0.75,
+        life: 0.65,
+        spread: 0.14,
       });
 
-      if (box2Broken < 4) {
-        onSfx?.('seal');
+      const allMatched = box2.padlocks.every((p) => p.currentSym === p.targetSym);
+      if (allMatched) {
+        box2.padlocksSolved = true;
+        box2.padlockUnlockT = 0;
+        box2Broken = 3;
+        for (const p of box2.padlocks) {
+          p.hit.visible = false;
+          const uTex = box2.symTexturesUnlocked[p.currentSym];
+          p.dialFaceMat.map = uTex;
+          p.dialFaceMat.emissiveMap = uTex;
+          p.dialFaceMat.emissive.setHex(0x66f5b8);
+          p.dialFaceMat.emissiveIntensity = 0.72;
+          p.dialFaceMat.needsUpdate = true;
+          p.dialRimMat.color.setHex(0x88ffd0);
+          p.dialRimMat.emissive.setHex(0x44e6a4);
+          p.dialRimMat.emissiveIntensity = 0.85;
+        }
+        onSfx?.('lockOpen');
       } else {
-        beginBox2ToEnvTransition();
+        onSfx?.('lockClick');
       }
     }
 
@@ -5276,11 +5616,12 @@ export function createGift3DEngine(containerEl) {
       // Turn the top vault wheel by 60 deg to visually show internal gear coupling!
       box2.wheelTargetRot += Math.PI / 3;
 
-      // Toggle this lever AND its mechanically coupled neighbor(s)!
+      // Rotate this lateral ruleta 90 deg (Vertical <-> Horizontal) AND its coupled neighbor!
       for (const targetIdx of dialObj.coupled) {
         const d = box2.dials[targetIdx];
         if (!d) continue;
-        d.unlocked = !d.unlocked;
+        d.isVertical = !d.isVertical;
+        d.unlocked = d.isVertical === d.targetVertical;
         d.flashT = 0.45;
         const wp = new THREE.Vector3();
         d.dialAnchor.getWorldPosition(wp);
@@ -5384,9 +5725,9 @@ export function createGift3DEngine(containerEl) {
         } else if (box2.variant === 'dials') {
           const optIdx = getOptimalVaultLeverIndex();
           if (box2.dials[optIdx]) unlockVaultDial(box2.dials[optIdx]);
-        } else {
-          const next = box2.seals.find((s) => !s.broken);
-          if (next) breakBox2Seal(next);
+        } else if (box2.variant === 'padlocks') {
+          const next = box2.padlocks.find((p) => p.currentSym !== p.targetSym);
+          if (next) cycleBox2Padlock(next);
         }
       } else if (phase === 'envelope') {
         openEnvelope();
@@ -5594,12 +5935,11 @@ export function createGift3DEngine(containerEl) {
                 return;
               }
             }
-          } else {
-            // Pick closest unbroken seal hit
+          } else if (box2.variant === 'padlocks') {
             for (const h of hits) {
-              const idx = h.object.userData.sealIndex;
-              if (idx !== undefined && box2.seals[idx] && !box2.seals[idx].broken) {
-                breakBox2Seal(box2.seals[idx]);
+              const idx = h.object.userData.padlockIndex;
+              if (idx !== undefined && box2.padlocks[idx]) {
+                cycleBox2Padlock(box2.padlocks[idx]);
                 return;
               }
             }
@@ -5646,30 +5986,69 @@ export function createGift3DEngine(containerEl) {
         box2HintElapsed = 0;
       }
 
-      if (box2.variant === 'tapes' && (phase === 'box1' || phase === 'trans_b1_b2' || phase === 'box2')) {
-        const hintActive = phase === 'box2' && box2HintElapsed >= 5.0;
+      // Gabriel ('g') — 3 Symbol Brass Padlocks + Wrapping Clue Seals shimmer & unlock cascade!
+      if (box2.variant === 'padlocks' && (phase === 'box1' || phase === 'trans_b1_b2' || phase === 'box2' || phase === 'trans_b2_env')) {
+        const hintActive = phase === 'box2' && !box2.padlocksSolved && box2HintElapsed >= 5.0;
         const blinkT = hintActive ? box2HintElapsed - 5.0 : 0;
         const ramp = hintActive ? clamp(blinkT / 0.42, 0, 1) : 0;
-        // Crisp rhythmic blink (~1.15s period: bright flash -> soft dim -> bright flash)
-        const cycle = (blinkT % 1.15) / 1.15;
+        const cycle = (blinkT % 1.25) / 1.25;
         const blink = hintActive ? Math.pow(Math.sin(cycle * Math.PI), 1.8) * ramp : 0;
 
-        for (let i = 0; i < box2.seals.length; i++) {
-          const s = box2.seals[i];
-          if (!s.broken) {
-            s.tapeMat.emissive.setHex(0x38d2ff).lerp(new THREE.Color(0xffe082), blink * 0.35);
-            s.tapeMat.emissiveIntensity = 0.06 + blink * 0.78;
-            s.creaseMat.emissiveIntensity = 0.08 + blink * 0.95;
-            s.auraMat.opacity = blink * 0.56;
-            s.auraMat.color.setHex(0x4fd2ff).lerp(new THREE.Color(0xffe184), blink * 0.45);
-            const showHalo = blink > 0.015;
-            s.auraTop.visible = showHalo;
-            s.auraSide.visible = showHalo;
-            s.creaseGlow.visible = showHalo;
-            if (showHalo) {
-              const pulseS = 0.92 + blink * 0.28;
-              s.creaseGlow.scale.set(pulseS, pulseS, 1);
+        // Subtle warm shimmer on the 3 wrapping clue seals (stronger after 5s idle!)
+        for (const cMat of box2.clueSealMats) {
+          cMat.emissiveIntensity = 0.24 + Math.sin(t * 2.4) * 0.06 + blink * 0.62;
+        }
+        box2.topGuideMat.emissiveIntensity = 0.16 + blink * 0.48;
+
+        for (let i = 0; i < box2.padlocks.length; i++) {
+          const p = box2.padlocks[i];
+          if (p.spinAnim > 0) {
+            p.spinAnim = Math.max(0, p.spinAnim - dt * 5.2);
+            const s = p.spinAnim;
+            p.dialPivot.rotation.z = s * 0.45;
+            p.bodyGroup.rotation.z = Math.sin(s * Math.PI * 2) * 0.06;
+          } else {
+            p.dialPivot.rotation.z = 0;
+            p.bodyGroup.rotation.z = 0;
+          }
+
+          if (!box2.padlocksSolved) {
+            p.auraMat.opacity = blink * 0.46;
+            p.aura.visible = blink > 0.015;
+            if (p.aura.visible) p.aura.scale.setScalar(0.94 + blink * 0.18);
+            p.dialRimMat.emissiveIntensity = 0.14 + blink * 0.55;
+          } else {
+            p.aura.visible = false;
+          }
+        }
+
+        // Staggered shackle pop-open cascade when all 3 symbols match the wrapping clues!
+        if (box2.padlocksSolved && phase === 'box2') {
+          box2.padlockUnlockT += dt;
+          for (let i = 0; i < box2.padlocks.length; i++) {
+            const p = box2.padlocks[i];
+            const delay = i * 0.10;
+            const u = clamp((box2.padlockUnlockT - delay) / 0.28, 0, 1);
+            if (u > 0) {
+              p.shacklePivot.position.y = 0.20 + easeOutBack(u) * 0.10;
+              p.shacklePivot.rotation.y = easeOutCubic(u) * 0.68;
+              if (!p.poppedBurst) {
+                p.poppedBurst = true;
+                const wp = new THREE.Vector3();
+                p.lockAnchor.getWorldPosition(wp);
+                spawnBurst(wp, {
+                  count: 34,
+                  colors: [0x88ffd0, 0xffe48e, 0xffffff],
+                  speed: 2.8,
+                  upBias: 1.2,
+                  life: 0.9,
+                  spread: 0.18,
+                });
+              }
             }
+          }
+          if (box2.padlockUnlockT >= 0.62) {
+            beginBox2ToEnvTransition();
           }
         }
       }
@@ -5795,9 +6174,9 @@ export function createGift3DEngine(containerEl) {
 
         for (let i = 0; i < box2.dials.length; i++) {
           const d = box2.dials[i];
-          const targetVal = d.unlocked ? 1 : 0;
-          d.animVal = lerp(d.animVal, targetVal, clamp(dt * 9.5, 0, 1));
-          d.leverPivot.rotation.z = lerp(Math.PI / 3.4, 0, d.animVal);
+          const targetAngle = d.isVertical ? 0 : Math.PI / 2;
+          d.animAngle = lerp(d.animAngle, targetAngle, clamp(dt * 11.0, 0, 1));
+          d.leverPivot.rotation.z = d.animAngle;
 
           if (d.flashT > 0) d.flashT = Math.max(0, d.flashT - dt);
           const tapFlash = clamp(d.flashT / 0.45, 0, 1);
@@ -5807,8 +6186,9 @@ export function createGift3DEngine(containerEl) {
             d.coreMat.color.setHex(0x72dcff);
             d.coreMat.emissive.setHex(0x46c8ff);
             d.coreMat.emissiveIntensity = 1.0 + tapFlash * 0.6 + (isHint ? blink * 0.7 : 0);
+            d.tickMat.color.setHex(0x72dcff);
             d.tickMat.emissive.setHex(0x46c8ff);
-            d.tickMat.emissiveIntensity = 0.85;
+            d.tickMat.emissiveIntensity = 0.95;
             if (d.lidLedMat) {
               d.lidLedMat.color.setHex(0x72dcff);
               d.lidLedMat.emissive.setHex(0x46c8ff);
@@ -5821,8 +6201,9 @@ export function createGift3DEngine(containerEl) {
             d.coreMat.color.setHex(0xf59e0b);
             d.coreMat.emissive.setHex(0xf59e0b);
             d.coreMat.emissiveIntensity = 0.55 + tapFlash * 0.55 + (isHint ? blink * 1.0 : 0);
+            d.tickMat.color.setHex(0xf59e0b);
             d.tickMat.emissive.setHex(0xf59e0b);
-            d.tickMat.emissiveIntensity = 0.16 + (isHint ? blink * 0.75 : 0);
+            d.tickMat.emissiveIntensity = 0.28 + (isHint ? blink * 0.75 : 0);
             if (d.lidLedMat) {
               d.lidLedMat.color.setHex(0xf59e0b);
               d.lidLedMat.emissive.setHex(0xf59e0b);
@@ -5832,71 +6213,6 @@ export function createGift3DEngine(containerEl) {
             d.auraMat.opacity = Math.max(tapFlash * 0.28, isHint ? blink * 0.64 : 0);
             if (isHint && blink > 0.015) d.aura.scale.setScalar(0.92 + blink * 0.26);
           }
-        }
-      }
-
-      // Tear & peel Box 2 edge tapes cleanly right along the 90-degree crease!
-      if (box2.variant === 'tapes' && (phase === 'box2' || phase === 'trans_b2_env')) {
-        for (const s of box2.seals) {
-          if (!s.broken || !s.anchor.visible) continue;
-          s.breakT += dt;
-          const p = clamp(s.breakT / 0.72, 0, 1);
-          const e = easeOutCubic(p);
-
-          // Fade crease bar immediately & fade aura softly
-          s.creaseMat.opacity = Math.max(0, 1 - p * 4.5);
-          s.creaseBar.scale.setScalar(Math.max(0.01, 1 - p * 2.2));
-          s.creaseGlow.scale.setScalar(1 + e * 0.55);
-          s.auraMat.opacity = Math.max(0, (1 - p * 1.8) * 0.26);
-          s.tapeMat.opacity = Math.max(0, 1 - Math.pow(Math.max(0, (p - 0.25) / 0.75), 1.4));
-          s.tapeMat.emissiveIntensity = 0.42 * (1 - p * 0.65);
-
-          // Vertex-curl TOP leg upward & backward across the lid
-          const tPos = s.topLegData.geo.attributes.position;
-          const tBase = s.topLegData.basePos;
-          const tCount = tPos.count;
-          for (let vi = 0; vi < tCount; vi++) {
-            const bi = vi * 3;
-            const bx = tBase[bi];
-            const by = tBase[bi + 1];
-            const bz = tBase[bi + 2]; // 0 at crease -> -0.56 at tail
-            const u = clamp(-bz / 0.56, 0, 1);
-            // Peel starts right at the torn crease (u=0) and sweeps back toward u=1
-            const peel = clamp((e * 1.45 - u * 0.45), 0, 1);
-            const curlAngle = peel * peel * 2.35;
-            const wave = Math.sin(u * 6.5 - p * 9.0) * 0.025 * peel;
-            const ny = by + peel * (0.14 + Math.sin(curlAngle) * 0.30 * (1 - u * 0.45)) + wave;
-            const nz = bz - peel * (0.16 + (1 - Math.cos(curlAngle)) * 0.24);
-            tPos.array[bi] = bx;
-            tPos.array[bi + 1] = ny;
-            tPos.array[bi + 2] = nz;
-          }
-          tPos.needsUpdate = true;
-          s.topLegData.geo.computeVertexNormals();
-
-          // Vertex-curl SIDE leg outward & downward off the wall
-          const sPos = s.sideLegData.geo.attributes.position;
-          const sBase = s.sideLegData.basePos;
-          const sCount = sPos.count;
-          for (let vi = 0; vi < sCount; vi++) {
-            const bi = vi * 3;
-            const bx = sBase[bi];
-            const by = sBase[bi + 1]; // 0 at crease -> -0.56 at bottom
-            const bz = sBase[bi + 2];
-            const u = clamp(-by / 0.56, 0, 1);
-            const peel = clamp((e * 1.45 - u * 0.45), 0, 1);
-            const curlAngle = peel * peel * 2.4;
-            const wave = Math.cos(u * 6.2 - p * 9.0) * 0.025 * peel;
-            const ny = by - peel * (0.28 + (1 - Math.cos(curlAngle)) * 0.26);
-            const nz = bz + peel * (0.12 + Math.sin(curlAngle) * 0.32 * (1 - u * 0.4)) + wave;
-            sPos.array[bi] = bx;
-            sPos.array[bi + 1] = ny;
-            sPos.array[bi + 2] = nz;
-          }
-          sPos.needsUpdate = true;
-          s.sideLegData.geo.computeVertexNormals();
-
-          if (p >= 1) s.anchor.visible = false;
         }
       }
 
@@ -6197,13 +6513,17 @@ export function createGift3DEngine(containerEl) {
             vr.mesh.position.y = -liftE * 0.42;
           }
         } else {
-          // Bloom all 4 cube walls + top lid cleanly outward
+          // Bloom all 4 cube walls + top lid cleanly outward; gently release unlocked padlocks!
           const openAngle = ue * (Math.PI * 0.58);
           box2.facePivots.front.rotation.x = openAngle;
           box2.facePivots.back.rotation.x = -openAngle;
           box2.facePivots.right.rotation.z = -openAngle;
           box2.facePivots.left.rotation.z = openAngle;
           box2.facePivots.top.rotation.x = -ue * (Math.PI * 0.85);
+          if (box2.padlocksGroup) {
+            box2.padlocksGroup.position.z += dt * 1.25;
+            box2.padlocksGroup.position.y -= dt * 1.05;
+          }
         }
 
         if (!detachedInPhase && transT >= 0.22) {

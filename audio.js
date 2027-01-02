@@ -717,10 +717,29 @@ export function createSoundEngine() {
         }
 
         case 'lever': {
-          // Crisp mechanical vault lever clack + gear ratchet
+          // Crisp mechanical vault dial/lever clack + gear ratchet
           playNoise({ startTime: t, duration: 0.06, filterType: 'bandpass', freq: 1800, endFreq: 900, q: 2.2, attack: 0.003, gain: 0.16 });
           playTone({ freq: 195, endFreq: 118, type: 'triangle', startTime: t, duration: 0.11, attack: 0.004, gain: 0.15 });
           playTone({ freq: 620, endFreq: 780, type: 'sine', startTime: t + 0.05, duration: 0.12, attack: 0.006, gain: 0.08 });
+          break;
+        }
+
+        case 'lockClick': {
+          // Tactile brass padlock symbol tumbler click
+          playNoise({ startTime: t, duration: 0.035, filterType: 'bandpass', freq: 2600, endFreq: 1400, q: 3.0, attack: 0.002, gain: 0.13 });
+          playTone({ freq: 440, endFreq: 587.33, type: 'triangle', startTime: t, duration: 0.07, attack: 0.003, gain: 0.11 });
+          break;
+        }
+
+        case 'lockOpen': {
+          // Crisp triple brass shackle spring-open cascade + golden chime
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((f, idx) => {
+            const st = t + idx * 0.095;
+            playNoise({ startTime: st, duration: 0.04, filterType: 'highpass', freq: 2400, q: 1.8, attack: 0.002, gain: 0.10 });
+            playTone({ freq: f, type: 'sine', startTime: st, duration: 0.34, attack: 0.006, gain: 0.14 });
+            playTone({ freq: f * 2, type: 'triangle', startTime: st, duration: 0.18, attack: 0.005, gain: 0.045 });
+          });
           break;
         }
 
