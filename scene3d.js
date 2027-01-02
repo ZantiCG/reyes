@@ -2490,17 +2490,32 @@ export function createGift3DEngine(containerEl) {
     }));
 
     const rWidth = 0.28;
-    const lidTopY = boxH / 2 + lidH - 0.105; // ~1.055 (clears lid bevel top at 1.04 cleanly!)
-    const lidHalf = lidW / 2 + 0.062;       // ~1.112 (clears lid bevel 1.085 & gold rim 1.102!)
-    const boxHalf = boxW / 2 + 0.048;       // ~1.008 (clears body bevel 0.99 cleanly!)
-    const lidBotY = boxH / 2 - 0.19;        // ~0.55 (just below lid rim bottom!)
-    const boxBotY = -boxH / 2 - 0.08;       // ~-0.82 (tucks neatly above base trim!)
+    const lidTopY = boxH / 2 - 0.08 + lidH - 0.08 + 0.062; // ~1.062 (clears lid bevel top 1.04 cleanly!)
+    const lidHalf = (lidW + 0.08) / 2 + 0.032;             // ~1.122 (clears lidTrim outer edge 1.102 cleanly!)
+    const boxHalf = (boxW + 0.09) / 2 + 0.032;             // ~1.037 (clears body 0.99 & baseTrim 1.02 cleanly!)
+    const lidBotY = boxH / 2 - 0.08 - 0.145;               // ~0.515 (clears lidTrim bottom 0.533 cleanly!)
+    const boxBotY = -boxH / 2 - 0.065;                     // ~-0.805 (stops cleanly above baseTrim!)
 
-    // Helper: builds a high-segment flat silk strip following an array of centerline points (local X/Y/Z)
-    // storing base positions and normalized arc coordinate u in [0, 1] for smooth vertex peeling & silk waves.
+    // Helper: builds a high-segment flat silk strip following an exact polyline with outward-safe
+    // micro-bevels (NO CatmullRom corner cutting that sinks inside box corners!).
     function makeAnimatedSilkStrip(pathPoints, width, segsU, outwardDir, sideAxis, mat) {
-      const curve = new THREE.CatmullRomCurve3(pathPoints, false, 'catmullrom', 0.12);
-      const pts = curve.getPoints(segsU);
+      // Compute cumulative arc length along exact polyline segments
+      const cumLen = [0];
+      for (let i = 1; i < pathPoints.length; i++) {
+        cumLen.push(cumLen[i - 1] + pathPoints[i].distanceTo(pathPoints[i - 1]));
+      }
+      const totalLen = cumLen[cumLen.length - 1] || 1;
+      const pts = [];
+      for (let i = 0; i <= segsU; i++) {
+        const target = (i / segsU) * totalLen;
+        let segIdx = 0;
+        while (segIdx < cumLen.length - 2 && cumLen[segIdx + 1] < target) segIdx++;
+        const segStart = cumLen[segIdx];
+        const segEnd = cumLen[segIdx + 1];
+        const tLocal = segEnd > segStart ? (target - segStart) / (segEnd - segStart) : 0;
+        pts.push(new THREE.Vector3().lerpVectors(pathPoints[segIdx], pathPoints[segIdx + 1], tLocal));
+      }
+
       const verts = [];
       const uvs = [];
       const indices = [];
@@ -2543,7 +2558,7 @@ export function createGift3DEngine(containerEl) {
       };
     }
 
-    // 4 wrap-around silk cross-ribbon strips hugging the lid top, lid rim, and box wall down to the base
+    // 4 wrap-around silk cross-ribbon strips hugging strictly OUTSIDE lid top, lid gold trim, and box wall
     const wrapConfigs = [
       { out: new THREE.Vector3(1, 0, 0), side: new THREE.Vector3(0, 0, 1) },
       { out: new THREE.Vector3(-1, 0, 0), side: new THREE.Vector3(0, 0, 1) },
@@ -2553,18 +2568,18 @@ export function createGift3DEngine(containerEl) {
 
     const wrapStrips = wrapConfigs.map((cfg, idx) => {
       const d = cfg.out;
-      const yOffset = idx < 2 ? 0.012 : 0.004; // prevent z-fighting right at knot crossing
+      const yOffset = idx < 2 ? 0.014 : 0.004; // prevent z-fighting right at knot crossing
       const pts = [
-        new THREE.Vector3(d.x * 0.02, lidTopY + yOffset, d.z * 0.02),
-        new THREE.Vector3(d.x * (lidHalf * 0.52), lidTopY + yOffset, d.z * (lidHalf * 0.52)),
-        new THREE.Vector3(d.x * (lidHalf - 0.03), lidTopY + yOffset, d.z * (lidHalf - 0.03)),
-        new THREE.Vector3(d.x * lidHalf, lidTopY - 0.04, d.z * lidHalf),
-        new THREE.Vector3(d.x * lidHalf, lidBotY + 0.06, d.z * lidHalf),
-        new THREE.Vector3(d.x * (boxHalf + 0.012), lidBotY - 0.02, d.z * (boxHalf + 0.012)),
-        new THREE.Vector3(d.x * boxHalf, 0.02, d.z * boxHalf),
+        new THREE.Vector3(d.x * 0.01, lidTopY + yOffset, d.z * 0.01),
+        new THREE.Vector3(d.x * (lidHalf - 0.025), lidTopY + yOffset, d.z * (lidHalf - 0.025)),
+        new THREE.Vector3(d.x * lidHalf, lidTopY + yOffset - 0.025, d.z * lidHalf),
+        new THREE.Vector3(d.x * lidHalf, lidBotY + 0.02, d.z * lidHalf),
+        new THREE.Vector3(d.x * (lidHalf - 0.02), lidBotY, d.z * (lidHalf - 0.02)),
+        new THREE.Vector3(d.x * (boxHalf + 0.016), lidBotY, d.z * (boxHalf + 0.016)),
+        new THREE.Vector3(d.x * boxHalf, lidBotY - 0.02, d.z * boxHalf),
         new THREE.Vector3(d.x * boxHalf, boxBotY, d.z * boxHalf),
       ];
-      return makeAnimatedSilkStrip(pts, rWidth, 26, cfg.out, cfg.side, silkMat);
+      return makeAnimatedSilkStrip(pts, rWidth, 30, cfg.out, cfg.side, silkMat);
     });
 
     // Sculpted bow assembly at center top of lid
@@ -2615,17 +2630,18 @@ export function createGift3DEngine(containerEl) {
     knot.position.y = 0.09;
     bowGroup.add(knot);
 
-    // 2 loose animated silk ribbon tails draped toward the front corners (pull outward & lengthen in Phase A!)
+    // 2 loose animated silk ribbon tails draped strictly OUTSIDE the lid & gold trim (zero clipping!)
     const ribbonTails = [-1, 1].map((sign) => {
-      const segs = 22;
+      const segs = 24;
       const tailPts = [
         new THREE.Vector3(sign * 0.05, 0.06, 0.08),
-        new THREE.Vector3(sign * 0.22, 0.04, 0.42),
-        new THREE.Vector3(sign * 0.40, 0.01, 0.80),
-        new THREE.Vector3(sign * 0.50, -0.03, 1.07),
-        new THREE.Vector3(sign * 0.55, -0.34, 1.12),
+        new THREE.Vector3(sign * 0.22, 0.045, 0.44),
+        new THREE.Vector3(sign * 0.40, 0.025, 0.86),
+        new THREE.Vector3(sign * 0.48, 0.012, 1.135),
+        new THREE.Vector3(sign * 0.52, -0.05, 1.165),
+        new THREE.Vector3(sign * 0.56, -0.34, 1.175),
       ];
-      const curve = new THREE.CatmullRomCurve3(tailPts, false, 'catmullrom', 0.2);
+      const curve = new THREE.CatmullRomCurve3(tailPts, false, 'centripetal', 0.12);
       const pts = curve.getPoints(segs);
       const verts = [];
       const uvs = [];
@@ -2859,35 +2875,83 @@ export function createGift3DEngine(containerEl) {
     }
 
     // 4 LUMINOUS L-SHAPED SECURITY EDGE TAPES — ONE ON EVERY TOP EDGE!
-    // Zero round medallions, zero numbers, pure futuristic glowing tape strips.
-    // Local edge space: +Y is normal to top lid face, +Z is normal to vertical side wall,
-    // and the 90-degree crease runs cleanly along local X at (y=0, z=0).
-    const EDGE_OFFSET = HALF + 0.056; // Hugs flush over the 0.0475 gold edge trim
+    // Solid physical thickness hugging strictly OUTSIDE the gold edge trim (0.8575) and
+    // stepping smoothly down to hug the obsidian panel (0.8425) with ZERO box penetration or air gap!
+    const EDGE_OFFSET = HALF + 0.052; // 0.862 — clean outward clearance above 0.8575 gold trim
     const STRAP_W = 0.24;
     const STRAP_LEN = 0.56;
-    const SEG_U = 14;
+    const STRAP_THICK = 0.013;
+    const SEG_U = 16;
 
-    // Helper: creates a segmented ribbon strip anchored at the 90-deg crease (u=0)
-    // stretching along `axisDir` ('top' -> -Z, 'side' -> -Y) so we can smoothly curl it off!
+    // Profile offset perpendicular to the face as distance `d` moves inward from the 90-deg edge crease:
+    // hugs outside gold trim (+0.008 at d<=0.065), then steps cleanly down onto the obsidian panel (-0.006 at d>=0.125)
+    function tapeContourHeight(d) {
+      if (d <= 0.065) return 0.008;
+      if (d >= 0.125) return -0.006;
+      const t = (d - 0.065) / 0.060;
+      const s = t * t * (3 - 2 * t);
+      return 0.008 + (-0.006 - 0.008) * s;
+    }
+
+    // Helper: creates a SOLID 3D segmented ribbon leg (top skin + underside + side rails + tip cap)
+    // anchored at the 90-deg crease (u=0) stretching along -Z ('top') or -Y ('side') so it both looks
+    // physically thick when intact and smoothly curls off when torn!
     function createTapeLegGeo(width, length, segs, isTop) {
       const verts = [];
       const uvs = [];
       const indices = [];
       const hw = width / 2;
+
+      // 4 vertices per cross-section: 0=outer-left, 1=outer-right, 2=inner-left, 3=inner-right
       for (let i = 0; i <= segs; i++) {
         const u = i / segs;
         const d = u * length;
+        const hOuter = tapeContourHeight(d) + STRAP_THICK;
+        const hInner = tapeContourHeight(d);
         if (isTop) {
-          verts.push(-hw, 0.008, -d, hw, 0.008, -d);
+          verts.push(
+            -hw, hOuter, -d,
+             hw, hOuter, -d,
+            -hw, hInner, -d,
+             hw, hInner, -d,
+          );
         } else {
-          verts.push(-hw, -d, 0.008, hw, -d, 0.008);
+          verts.push(
+            -hw, -d, hOuter,
+             hw, -d, hOuter,
+            -hw, -d, hInner,
+             hw, -d, hInner,
+          );
         }
-        uvs.push(0, u, 1, u);
+        uvs.push(0, u, 1, u, 0, u, 1, u);
+
         if (i < segs) {
-          const a = i * 2;
-          indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+          const c = i * 4;
+          const n = (i + 1) * 4;
+          if (isTop) {
+            // Outer face (+Y), inner face (-Y), left rail (-X), right rail (+X)
+            indices.push(c + 0, c + 1, n + 0, c + 1, n + 1, n + 0);
+            indices.push(c + 2, n + 2, c + 3, c + 3, n + 2, n + 3);
+            indices.push(c + 0, n + 0, c + 2, c + 2, n + 0, n + 2);
+            indices.push(c + 1, c + 3, n + 1, c + 3, n + 3, n + 1);
+          } else {
+            // Outer face (+Z), inner face (-Z), left rail (-X), right rail (+X)
+            indices.push(c + 0, n + 0, c + 1, c + 1, n + 0, n + 1);
+            indices.push(c + 2, c + 3, n + 2, c + 3, n + 3, n + 2);
+            indices.push(c + 0, c + 2, n + 0, c + 2, n + 2, n + 0);
+            indices.push(c + 1, n + 1, c + 3, c + 3, n + 1, n + 3);
+          }
         }
       }
+
+      // Close far tip end-cap (i = segs)
+      const end = segs * 4;
+      if (isTop) {
+        indices.push(end + 0, end + 1, end + 2, end + 1, end + 3, end + 2);
+      } else {
+        indices.push(end + 0, end + 2, end + 1, end + 1, end + 2, end + 3);
+      }
+
       const geo = trackGeo(new THREE.BufferGeometry());
       geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
@@ -2896,14 +2960,14 @@ export function createGift3DEngine(containerEl) {
       return { geo, basePos: new Float32Array(verts) };
     }
 
-    const creaseBarGeo = trackGeo(new THREE.CylinderGeometry(0.017, 0.017, STRAP_W + 0.016, 12));
+    const creaseBarGeo = trackGeo(new THREE.CylinderGeometry(0.017, 0.017, STRAP_W + 0.008, 14));
     creaseBarGeo.rotateZ(Math.PI / 2);
 
     // Soft feathered Gaussian glow planes (reach exact 0-alpha at all 4 borders!)
-    const auraTopGeo = trackGeo(new THREE.PlaneGeometry(STRAP_W + 0.24, STRAP_LEN + 0.16));
+    const auraTopGeo = trackGeo(new THREE.PlaneGeometry(STRAP_W + 0.28, STRAP_LEN + 0.18));
     auraTopGeo.rotateX(-Math.PI / 2);
-    const auraSideGeo = trackGeo(new THREE.PlaneGeometry(STRAP_W + 0.24, STRAP_LEN + 0.16));
-    const creaseGlowGeo = trackGeo(new THREE.PlaneGeometry(STRAP_W + 0.26, 0.22));
+    const auraSideGeo = trackGeo(new THREE.PlaneGeometry(STRAP_W + 0.28, STRAP_LEN + 0.18));
+    const creaseGlowGeo = trackGeo(new THREE.PlaneGeometry(STRAP_W + 0.28, 0.24));
     creaseGlowGeo.rotateX(-Math.PI / 4);
 
     // Generous invisible L-shaped raycast hitbox along both legs of each top edge
@@ -2951,12 +3015,12 @@ export function createGift3DEngine(containerEl) {
       anchor.rotation.y = cfg.rotY;
       group.add(anchor);
 
-      // Unique materials per tape: rich jewel-like metallic cyan-gold, zero ACES white blowout!
+      // Unique materials per tape: calm satin initially; rhythmic blink glow kicks in after 5s!
       const tapeMat = trackMat(new THREE.MeshStandardMaterial({
         map: tapeTex,
         color: 0xe6f4ff,
-        emissive: new THREE.Color(0x1b8ac2),
-        emissiveIntensity: 0.26,
+        emissive: new THREE.Color(0x38d2ff),
+        emissiveIntensity: 0.06,
         roughness: 0.24,
         metalness: 0.72,
         envMapIntensity: 1.25,
@@ -2968,18 +3032,18 @@ export function createGift3DEngine(containerEl) {
       const creaseMat = trackMat(new THREE.MeshStandardMaterial({
         color: 0xf4cf76,
         emissive: new THREE.Color(0x52c8ff),
-        emissiveIntensity: 0.35,
+        emissiveIntensity: 0.08,
         roughness: 0.22,
         metalness: 0.85,
         transparent: true,
-        opacity: 0.96,
+        opacity: 0.98,
       }));
 
       const auraMat = trackMat(new THREE.MeshBasicMaterial({
         map: auraTex,
         color: 0x4fd2ff,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.0,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
@@ -2993,7 +3057,7 @@ export function createGift3DEngine(containerEl) {
       topHalf.add(topLegMesh);
 
       const auraTop = new THREE.Mesh(auraTopGeo, auraMat);
-      auraTop.position.set(0, 0.016, -STRAP_LEN * 0.48);
+      auraTop.position.set(0, 0.022, -STRAP_LEN * 0.48);
       topHalf.add(auraTop);
 
       // Side leg descending down the cube wall (peels outward & curls downward!)
@@ -3004,16 +3068,17 @@ export function createGift3DEngine(containerEl) {
       sideHalf.add(sideLegMesh);
 
       const auraSide = new THREE.Mesh(auraSideGeo, auraMat);
-      auraSide.position.set(0, -STRAP_LEN * 0.48, 0.016);
+      auraSide.position.set(0, -STRAP_LEN * 0.48, 0.022);
       sideHalf.add(auraSide);
 
-      // Luminous 90-degree crease seal ridge + soft feathered diagonal glow halo
+      // Smooth 90-degree crease seal ridge + soft feathered diagonal glow halo (hidden until 5s blink)
       const creaseBar = new THREE.Mesh(creaseBarGeo, creaseMat);
-      creaseBar.position.set(0, 0.008, 0.008);
+      creaseBar.position.set(0, 0.011, 0.011);
       anchor.add(creaseBar);
 
       const creaseGlow = new THREE.Mesh(creaseGlowGeo, auraMat);
-      creaseGlow.position.set(0, 0.022, 0.022);
+      creaseGlow.position.set(0, 0.028, 0.028);
+      creaseGlow.visible = false;
       anchor.add(creaseGlow);
 
       // Generous invisible L-shaped hitboxes so tapping either leg on mobile or desktop is effortless
@@ -3631,6 +3696,7 @@ export function createGift3DEngine(containerEl) {
     let box2Broken = 0;
     let box2ShakeT = 0;
     let box2UnfoldT = 0;
+    let box2HintElapsed = 0;
 
     // Envelope internal state
     let envOpenT = 0;
@@ -3811,6 +3877,7 @@ export function createGift3DEngine(containerEl) {
         for (const h of sealObj.hits) h.visible = false;
       }
       box2Broken++;
+      box2HintElapsed = 0; // Reset 5s idle glow hint timer after each broken tape!
 
       // Short tactile shake impulse ONLY — NEVER modifies orbit.targetX / orbit.targetY!
       box2ShakeT = 0.24;
@@ -4154,19 +4221,38 @@ export function createGift3DEngine(containerEl) {
     }
 
     function update(dt, t) {
-      // Animate pulsing celestial-cyan / gold feathered glow along intact Box 2 edge tapes (NO disks, NO numbers!)
+      // Box 2 edge tapes: calm & sleek for the first 5s; after 5s of idle time on Box 2,
+      // trigger an unmistakable rhythmic blinking glow so the user immediately knows to tap them!
+      if (phase === 'box2') {
+        box2HintElapsed += dt;
+      } else {
+        box2HintElapsed = 0;
+      }
+
       if (phase === 'box1' || phase === 'trans_b1_b2' || phase === 'box2') {
+        const hintActive = phase === 'box2' && box2HintElapsed >= 5.0;
+        const blinkT = hintActive ? box2HintElapsed - 5.0 : 0;
+        const ramp = hintActive ? clamp(blinkT / 0.42, 0, 1) : 0;
+        // Crisp rhythmic blink (~1.15s period: bright flash -> soft dim -> bright flash)
+        const cycle = (blinkT % 1.15) / 1.15;
+        const blink = hintActive ? Math.pow(Math.sin(cycle * Math.PI), 1.8) * ramp : 0;
+
         for (let i = 0; i < box2.seals.length; i++) {
           const s = box2.seals[i];
           if (!s.broken) {
-            const wave = (Math.sin(t * 3.4 + i * 1.15) + 1) * 0.5;
-            s.tapeMat.emissiveIntensity = 0.20 + wave * 0.18;
-            s.auraMat.opacity = 0.14 + wave * 0.16;
-            // Subtle celestial-cyan <-> warm champagne shimmer
-            s.auraMat.color.setHex(0x4fd2ff).lerp(new THREE.Color(0xffd978), wave * 0.40);
-            s.creaseMat.emissiveIntensity = 0.22 + wave * 0.26;
-            const pulseS = 0.94 + wave * 0.14;
-            s.creaseGlow.scale.set(pulseS, pulseS, 1);
+            s.tapeMat.emissive.setHex(0x38d2ff).lerp(new THREE.Color(0xffe082), blink * 0.35);
+            s.tapeMat.emissiveIntensity = 0.06 + blink * 0.78;
+            s.creaseMat.emissiveIntensity = 0.08 + blink * 0.95;
+            s.auraMat.opacity = blink * 0.56;
+            s.auraMat.color.setHex(0x4fd2ff).lerp(new THREE.Color(0xffe184), blink * 0.45);
+            const showHalo = blink > 0.015;
+            s.auraTop.visible = showHalo;
+            s.auraSide.visible = showHalo;
+            s.creaseGlow.visible = showHalo;
+            if (showHalo) {
+              const pulseS = 0.92 + blink * 0.28;
+              s.creaseGlow.scale.set(pulseS, pulseS, 1);
+            }
           }
         }
       }
@@ -4455,6 +4541,7 @@ export function createGift3DEngine(containerEl) {
             orbit.minX = -0.82;
             orbit.maxX = 0.96;
             orbit.autoSpin = 0.0; // NEVER auto-spin on Box 2!
+            box2HintElapsed = 0;
             phase = 'box2';
             onPhaseChange?.('box2');
           }
