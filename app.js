@@ -1,5 +1,5 @@
-import { createGift3DEngine } from './scene3d.js';
-import { createSoundEngine, TRACKS } from './audio.js';
+import { createGift3DEngine } from './scene3d.js?v=6';
+import { createSoundEngine, TRACKS } from './audio.js?v=6';
 
 /* =========================================================================
  * 1. Personalized Profiles (?p=g | ?p=ga | ?p=s)
@@ -412,12 +412,6 @@ function runBehaviorAnimation() {
   const myToken = state.transitionToken;
   const isCurrent = () => state.transitionToken === myToken && state.chapter === 1;
 
-  if (prefersReducedMotion()) {
-    dom.chBehavior?.classList.add('is-revealed');
-    revealBehaviorVerdict();
-    return;
-  }
-
   // Phase A (0 - 1300ms): only the centered question is visible.
   // Phase B: question glides up, meter card fades in.
   state.behaviorTimers.push(
@@ -433,13 +427,14 @@ function runBehaviorAnimation() {
       if (!isCurrent()) return;
       const tickMilestones = new Set([20, 40, 60, 75, 84, 89, 91]);
       const playedTicks = new Set();
-      const startTime = performance.now();
+      let startTime = null;
 
       const tick = (now) => {
         if (!isCurrent()) {
           state.behaviorAnimId = 0;
           return;
         }
+        if (startTime === null) startTime = now;
         const progress = clamp((now - startTime) / BEHAVIOR_DURATION_MS, 0, 1);
         const value = progress >= 1 ? BEHAVIOR_TARGET_PCT : behaviorEase(progress);
         setBehaviorBarValue(value);
@@ -782,7 +777,7 @@ const confetti = (() => {
   }
 
   function burst(count = 140) {
-    if (prefersReducedMotion() || !dom.confettiCanvas) return;
+    if (!dom.confettiCanvas) return;
     if (!ctx || width !== window.innerWidth) resize();
     if (!ctx) return;
 

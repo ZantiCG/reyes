@@ -2017,16 +2017,16 @@ body.mode-cielos #ticket-kicker {
 
 /* ==========================================================================
    Accessibility — Reduced Motion
+   Keep core story choreography (behavior slide-up & meter sweep) intact even
+   when Windows MinAnimate=0 sets prefers-reduced-motion: reduce; only calm
+   ambient background drift and 3D card tilt.
    ========================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  .bg-cosmos,
+  .bg-cosmos::before,
+  .bg-cosmos::after {
+    animation: none !important;
   }
 
   .vip-ticket {
