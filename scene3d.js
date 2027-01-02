@@ -3892,24 +3892,39 @@ export function createGift3DEngine(containerEl) {
     }));
     medallionGroup.add(new THREE.Mesh(starGeo, medStarMat));
 
-    // 4 Faceted Constellation Gems at N, E, S, W around the central star medallion
+    // 4 Faceted Simon Says Gems at S, E, N, W — each with its own jewel color & musical note!
     const gemDist = 0.56;
     const gemSpecs = [
-      { id: 0, x: 0, z: gemDist },  // S (front-facing, closest to viewer!)
-      { id: 1, x: gemDist, z: 0 },  // E
-      { id: 2, x: 0, z: -gemDist }, // N
-      { id: 3, x: -gemDist, z: 0 }, // W
+      { id: 0, x: 0, z: gemDist,  baseHex: 0x6e1638, litHex: 0xff5c97, emissiveHex: 0xff2e7a, haloHex: 0xff77aa }, // S: Ruby Rose (C5)
+      { id: 1, x: gemDist, z: 0,  baseHex: 0x704c10, litHex: 0xffd766, emissiveHex: 0xffb31a, haloHex: 0xffe082 }, // E: Solar Gold (E5)
+      { id: 2, x: 0, z: -gemDist, baseHex: 0x12476b, litHex: 0x66dbff, emissiveHex: 0x1eb8ff, haloHex: 0x7ae2ff }, // N: Celestial Sapphire (G5)
+      { id: 3, x: -gemDist, z: 0, baseHex: 0x105c44, litHex: 0x5ef2b6, emissiveHex: 0x18d68c, haloHex: 0x7ef7c6 }, // W: Royal Emerald (B5)
     ];
+
+    // Smooth circular radial glow texture (reaches exact 0-alpha well before square edges -> zero boxy artifacts!)
+    const gemHaloCanvas = document.createElement('canvas');
+    gemHaloCanvas.width = 128;
+    gemHaloCanvas.height = 128;
+    const ghCtx = gemHaloCanvas.getContext('2d');
+    const ghGrad = ghCtx.createRadialGradient(64, 64, 4, 64, 64, 58);
+    ghGrad.addColorStop(0.0, 'rgba(255,255,255,0.95)');
+    ghGrad.addColorStop(0.38, 'rgba(255,255,255,0.45)');
+    ghGrad.addColorStop(0.75, 'rgba(255,255,255,0.08)');
+    ghGrad.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+    ghCtx.fillStyle = ghGrad;
+    ghCtx.fillRect(0, 0, 128, 128);
+    const gemHaloTex = trackTex(new THREE.CanvasTexture(gemHaloCanvas));
 
     const gemGeo = trackGeo(new THREE.OctahedronGeometry(0.118, 0));
     const bezelTorusGeo = trackGeo(new THREE.TorusGeometry(0.125, 0.020, 10, 24));
     const bezelCupGeo = trackGeo(new THREE.CylinderGeometry(0.115, 0.138, 0.05, 8));
-    const haloGeo = trackGeo(new THREE.PlaneGeometry(0.56, 0.56));
+    const haloGeo = trackGeo(new THREE.PlaneGeometry(0.46, 0.46));
     haloGeo.rotateX(-Math.PI / 2);
-    const hitGeo = trackGeo(new THREE.SphereGeometry(0.32, 10, 10));
+    const hitGeo = trackGeo(new THREE.SphereGeometry(0.30, 10, 10));
     const hitMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
 
     const gems = [];
+    const levelBeams = [];
     const hitTargets = [];
 
     for (const spec of gemSpecs) {
@@ -3927,14 +3942,14 @@ export function createGift3DEngine(containerEl) {
       holder.add(torus);
 
       const gemMat = trackMat(new THREE.MeshPhysicalMaterial({
-        color: 0x62268e,
-        emissive: new THREE.Color(0x9a48d8),
-        emissiveIntensity: 0.08,
+        color: spec.baseHex,
+        emissive: new THREE.Color(spec.emissiveHex),
+        emissiveIntensity: 0.12,
         roughness: 0.08,
-        metalness: 0.32,
+        metalness: 0.28,
         clearcoat: 1.0,
         clearcoatRoughness: 0.04,
-        envMapIntensity: 2.1,
+        envMapIntensity: 2.0,
       }));
       const gemMesh = new THREE.Mesh(gemGeo, gemMat);
       gemMesh.scale.set(0.95, 1.32, 0.95);
@@ -3942,8 +3957,8 @@ export function createGift3DEngine(containerEl) {
       holder.add(gemMesh);
 
       const haloMat = trackMat(new THREE.MeshBasicMaterial({
-        map: ringGlowTex,
-        color: 0xffd2b8,
+        map: gemHaloTex,
+        color: spec.haloHex,
         transparent: true,
         opacity: 0.0,
         side: THREE.DoubleSide,
@@ -3951,24 +3966,30 @@ export function createGift3DEngine(containerEl) {
         blending: THREE.AdditiveBlending,
       }));
       const halo = new THREE.Mesh(haloGeo, haloMat);
-      halo.position.y = 0.016;
+      halo.position.y = 0.024;
       holder.add(halo);
 
-      // Glowing golden constellation beam connecting gem -> central medallion
-      const beamLen = gemDist - 0.18;
+      // Level-progress golden ray anchored cleanly at the central medallion rim and growing outward to the gem bezel!
+      const innerR = 0.21;
+      const outerR = gemDist - 0.14;
+      const beamLen = outerR - innerR;
+      const beamPivot = new THREE.Group();
+      const angFromCenter = Math.atan2(spec.x, spec.z);
+      beamPivot.position.set(Math.sin(angFromCenter) * innerR, lidTopSurfaceY + 0.016, Math.cos(angFromCenter) * innerR);
+      beamPivot.rotation.y = angFromCenter;
+      lidGroup.add(beamPivot);
+
       const beamMat = trackMat(new THREE.MeshBasicMaterial({
         color: 0xffe4b8,
         transparent: true,
         opacity: 0.0,
       }));
-      const beam = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(0.036, 0.016, beamLen)),
-        beamMat,
-      );
-      const angToCenter = Math.atan2(-spec.x, -spec.z);
-      beam.position.set(spec.x * 0.50, lidTopSurfaceY + 0.012, spec.z * 0.50);
-      beam.rotation.y = angToCenter;
-      lidGroup.add(beam);
+      const beamGeo = trackGeo(new THREE.BoxGeometry(0.032, 0.014, beamLen));
+      beamGeo.translate(0, 0, beamLen * 0.5); // Pivot at z=0 so scale.z grows strictly outward!
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.scale.set(1, 1, 0.01);
+      beamPivot.add(beam);
+      levelBeams.push({ beam, beamMat, lit: false, litT: 0 });
 
       const hit = new THREE.Mesh(hitGeo, hitMat);
       hit.position.y = 0.12;
@@ -3978,17 +3999,15 @@ export function createGift3DEngine(containerEl) {
 
       gems.push({
         id: spec.id,
+        spec,
         holder,
         gemMesh,
         gemMat,
         halo,
         haloMat,
-        beam,
-        beamMat,
         hit,
-        lit: false,
+        flashT: 0,
         wrongShakeT: 0,
-        litT: 0,
       });
     }
 
@@ -4001,8 +4020,18 @@ export function createGift3DEngine(containerEl) {
       sidePivots,
       cornerPillars,
       gems,
+      levelBeams,
       hitTargets,
-      activeGemIndex: 0,
+      // 4-Level Simon Says state machine
+      simon: {
+        sequence: [0, 2, 1, 3], // 4 distinct rounds: [S], [S,N], [S,N,E], [S,N,E,W]
+        level: 1,               // current round 1..4
+        mode: 'wait',           // 'wait' | 'playing' | 'input' | 'roundWin' | 'error' | 'done'
+        timer: 0,
+        playIdx: 0,
+        playLit: false,
+        inputIdx: 0,
+      },
     };
   }
 
@@ -4162,13 +4191,49 @@ export function createGift3DEngine(containerEl) {
     const wheelHub = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.13, 0.055, 6)), bronzeMat);
     wheelGroup.add(wheelHub);
 
-    // 3 Mechanical Rotating Dial Locks on alternating faces (0 deg, 120 deg, 240 deg -> indices 0, 2, 4)
+    // 3 Status indicator jewels on the top lid (one facing each coupled lever face so user sees
+    // coupled state changes at a glance from above too!)
+    const lidLedGeo = trackGeo(new THREE.SphereGeometry(0.056, 14, 12));
+    const lidLedBezelGeo = trackGeo(new THREE.TorusGeometry(0.068, 0.015, 8, 18));
+    const lidLeds = [];
+    const initialStates = [false, true, true]; // Lever 0 closed, 1 & 2 open -> toggling 0 closes 1, toggling 1 closes 2, toggling 2 solves all 3!
+
+    for (let li = 0; li < 3; li++) {
+      const fAngle = ((li * 2) / SIDES) * TWO_PI; // faces 0, 2, 4
+      const ledMat = trackMat(new THREE.MeshStandardMaterial({
+        color: initialStates[li] ? 0x72dcff : 0xf59e0b,
+        emissive: new THREE.Color(initialStates[li] ? 0x46c8ff : 0xf59e0b),
+        emissiveIntensity: initialStates[li] ? 1.0 : 0.65,
+        roughness: 0.16,
+        metalness: 0.25,
+      }));
+      const ledPosX = Math.sin(fAngle) * 0.62;
+      const ledPosZ = Math.cos(fAngle) * 0.62;
+      const bezel = new THREE.Mesh(lidLedBezelGeo, bronzeMat);
+      bezel.rotation.x = Math.PI / 2;
+      bezel.position.set(ledPosX, 0.105, ledPosZ);
+      lidGroup.add(bezel);
+      const ledMesh = new THREE.Mesh(lidLedGeo, ledMat);
+      ledMesh.scale.set(1, 0.55, 1);
+      ledMesh.position.set(ledPosX, 0.112, ledPosZ);
+      lidGroup.add(ledMesh);
+      lidLeds.push(ledMat);
+    }
+
+    // 3 Coupled Mechanical Levers on alternating faces (0 deg, 120 deg, 240 deg -> indices 0, 2, 4)
+    // Coupling matrix (invertible over Z2^3): Lever 0 toggles {0,1}, Lever 1 toggles {1,2}, Lever 2 toggles {2}!
     const lockFaces = [0, 2, 4];
+    const leverCouplings = [
+      [0, 1],
+      [1, 2],
+      [2],
+    ];
     const bezelGeo = trackGeo(new THREE.TorusGeometry(0.285, 0.036, 12, 32));
     const backDiscGeo = trackGeo(new THREE.CylinderGeometry(0.265, 0.275, 0.038, 28));
     backDiscGeo.rotateX(Math.PI / 2);
     const tickGeo = trackGeo(new THREE.BoxGeometry(0.046, 0.105, 0.024));
     const leverBarGeo = trackGeo(new THREE.BoxGeometry(0.082, 0.48, 0.044));
+    const leverKnobGeo = trackGeo(new THREE.SphereGeometry(0.068, 14, 12));
     const leverTipGeo = trackGeo(new THREE.CylinderGeometry(0.056, 0.056, 0.052, 12));
     leverTipGeo.rotateX(Math.PI / 2);
     const hubCapGeo = trackGeo(new THREE.CylinderGeometry(0.105, 0.115, 0.062, 16));
@@ -4219,18 +4284,20 @@ export function createGift3DEngine(containerEl) {
       botTick.position.set(0, -0.34, 0.036);
       dialAnchor.add(botTick);
 
-      // Rotating mechanical lever bar (starts tilted closed at 45° -> rotates to 0° vertical!)
+      // Rotating mechanical lever arm (45° tilted = locked amber, 0° vertical = unlocked ice-blue)
+      const startOpen = initialStates[di];
       const leverPivot = new THREE.Group();
       leverPivot.position.z = 0.044;
-      leverPivot.rotation.z = Math.PI / 4; // 45° closed!
+      leverPivot.rotation.z = startOpen ? 0 : Math.PI / 3.4;
       dialAnchor.add(leverPivot);
 
       const leverBar = new THREE.Mesh(leverBarGeo, bronzeMat);
       leverPivot.add(leverBar);
 
-      const tipTop = new THREE.Mesh(leverTipGeo, bronzeMat);
-      tipTop.position.y = 0.22;
-      leverPivot.add(tipTop);
+      // Tactile 3D protruding handle knob at the top of the lever so it unmistakably reads as a physical lever!
+      const handleKnob = new THREE.Mesh(leverKnobGeo, bronzeMat);
+      handleKnob.position.set(0, 0.23, 0.042);
+      leverPivot.add(handleKnob);
 
       const tipBot = new THREE.Mesh(leverTipGeo, bronzeMat);
       tipBot.position.y = -0.22;
@@ -4242,9 +4309,9 @@ export function createGift3DEngine(containerEl) {
 
       // Glowing inner jewel core: amber-locked -> luminous ice-blue unlocked!
       const coreMat = trackMat(new THREE.MeshStandardMaterial({
-        color: 0xf59e0b,
-        emissive: new THREE.Color(0xf59e0b),
-        emissiveIntensity: 0.65,
+        color: startOpen ? 0x72dcff : 0xf59e0b,
+        emissive: new THREE.Color(startOpen ? 0x46c8ff : 0xf59e0b),
+        emissiveIntensity: startOpen ? 1.0 : 0.65,
         roughness: 0.14,
         metalness: 0.2,
       }));
@@ -4252,7 +4319,7 @@ export function createGift3DEngine(containerEl) {
       coreMesh.position.z = 0.046;
       leverPivot.add(coreMesh);
 
-      // Soft blinking glow aura (shows after 5s idle on locked dials!)
+      // Soft blinking glow aura (shows after 5s idle on the optimal lever to pull!)
       const auraMat = trackMat(new THREE.MeshBasicMaterial({
         map: ringGlowTex,
         color: 0xffc85a,
@@ -4278,11 +4345,14 @@ export function createGift3DEngine(containerEl) {
         leverPivot,
         coreMat,
         tickMat,
+        lidLedMat: lidLeds[di],
         aura,
         auraMat,
         hit,
-        unlocked: false,
-        unlockT: 0,
+        coupled: leverCouplings[di],
+        unlocked: startOpen,
+        animVal: startOpen ? 1 : 0, // Smooth bidirectional lever position (0=closed, 1=open)
+        flashT: 0,
       });
     }
 
@@ -4291,6 +4361,7 @@ export function createGift3DEngine(containerEl) {
       group,
       lidGroup,
       wheelGroup,
+      wheelTargetRot: 0,
       sidePivots,
       vertexRibs,
       dials,
@@ -5108,64 +5179,126 @@ export function createGift3DEngine(containerEl) {
       }
     }
 
+    // --- Gabriela ('ga') — 4-Level Simon Says handler ---
+    function startSimonPlayback() {
+      if (!box2 || box2.variant !== 'constellation') return;
+      const sm = box2.simon;
+      sm.mode = 'playing';
+      sm.playIdx = 0;
+      sm.playLit = true;
+      sm.timer = 0;
+      sm.inputIdx = 0;
+      const firstId = sm.sequence[0];
+      if (box2.gems[firstId]) {
+        box2.gems[firstId].flashT = 0.44;
+        onSfx?.('gem' + firstId);
+      }
+    }
+
     function tapConstellationGem(gemObj) {
-      if (phase !== 'box2' || box2.variant !== 'constellation' || !gemObj || gemObj.lit) return;
+      if (phase !== 'box2' || box2.variant !== 'constellation' || !gemObj) return;
+      const sm = box2.simon;
+      if (sm.mode !== 'input') return;
       onUserInteract?.();
-      if (gemObj.id !== box2.activeGemIndex) {
-        // Gentle tactile bounce when tapping an out-of-sequence gem
-        gemObj.wrongShakeT = 0.28;
+      box2HintElapsed = 0;
+
+      const expectedId = sm.sequence[sm.inputIdx];
+      if (gemObj.id !== expectedId) {
+        // Wrong gem: friendly brief error flash & replay the SAME level (never resets to Level 1!)
+        sm.mode = 'error';
+        sm.timer = 0;
+        sm.inputIdx = 0;
+        for (const g of box2.gems) g.wrongShakeT = 0.36;
+        box2ShakeT = 0.24;
+        onSfx?.('simonError');
         return;
       }
-      gemObj.lit = true;
-      gemObj.litT = 0;
-      gemObj.hit.visible = false;
-      box2Broken++;
-      box2.activeGemIndex++;
-      box2HintElapsed = 0; // Reset 5s idle glow hint timer after each lit gem!
-      box2ShakeT = 0.16;
+
+      // Correct step in current Simon Says level!
+      gemObj.flashT = 0.42;
+      onSfx?.('gem' + gemObj.id);
+      box2ShakeT = 0.10;
 
       const wp = new THREE.Vector3();
       gemObj.gemMesh.getWorldPosition(wp);
       spawnBurst(wp, {
-        count: 58,
-        colors: [0xf7c5b4, 0xc97eff, 0xffe8b2, 0xffffff],
-        speed: 3.2,
-        upBias: 1.4,
-        life: 1.08,
-        spread: 0.18,
+        count: 34,
+        colors: [gemObj.spec.litHex, 0xffffff, 0xffe4b8],
+        speed: 2.6,
+        upBias: 1.25,
+        life: 0.85,
+        spread: 0.15,
       });
 
-      if (box2Broken < 4) {
-        onSfx?.('seal');
-      } else {
-        beginBox2ToEnvTransition();
+      sm.inputIdx++;
+      if (sm.inputIdx >= sm.level) {
+        // Completed this level! Light up the level's golden constellation ray
+        const ray = box2.levelBeams[sm.level - 1];
+        if (ray) {
+          ray.lit = true;
+          ray.litT = 0;
+        }
+        box2Broken = sm.level;
+        if (sm.level < 4) {
+          sm.level++;
+          sm.mode = 'roundWin';
+          sm.timer = 0;
+          onSfx?.('seal');
+        } else {
+          sm.mode = 'done';
+          for (const g of box2.gems) g.hit.visible = false;
+          beginBox2ToEnvTransition();
+        }
       }
     }
 
+    // --- Santiago ('s') — Coupled Mechanical Levers handler ---
+    function getOptimalVaultLeverIndex() {
+      if (!box2 || box2.variant !== 'dials') return 0;
+      const s0 = box2.dials[0].unlocked ? 1 : 0;
+      const s1 = box2.dials[1].unlocked ? 1 : 0;
+      const s2 = box2.dials[2].unlocked ? 1 : 0;
+      const need0 = s0 === 0 ? 1 : 0;
+      const need1 = (s1 ^ need0) === 0 ? 1 : 0;
+      const need2 = (s2 ^ need1) === 0 ? 1 : 0;
+      if (need0) return 0;
+      if (need1) return 1;
+      if (need2) return 2;
+      return 0;
+    }
+
     function unlockVaultDial(dialObj) {
-      if (phase !== 'box2' || box2.variant !== 'dials' || !dialObj || dialObj.unlocked) return;
+      if (phase !== 'box2' || box2.variant !== 'dials' || !dialObj) return;
       onUserInteract?.();
-      dialObj.unlocked = true;
-      dialObj.unlockT = 0;
-      dialObj.hit.visible = false;
-      box2Broken++;
-      box2HintElapsed = 0; // Reset 5s idle glow hint timer after each unlocked dial!
+      box2HintElapsed = 0;
       box2ShakeT = 0.22;
 
-      const wp = new THREE.Vector3();
-      dialObj.dialAnchor.getWorldPosition(wp);
-      spawnBurst(wp, {
-        count: 58,
-        colors: [0xd9a84e, 0x72d4ff, 0xffe49c, 0xffffff],
-        speed: 3.3,
-        upBias: 1.2,
-        life: 1.08,
-        spread: 0.20,
-      });
+      // Turn the top vault wheel by 60 deg to visually show internal gear coupling!
+      box2.wheelTargetRot += Math.PI / 3;
 
+      // Toggle this lever AND its mechanically coupled neighbor(s)!
+      for (const targetIdx of dialObj.coupled) {
+        const d = box2.dials[targetIdx];
+        if (!d) continue;
+        d.unlocked = !d.unlocked;
+        d.flashT = 0.45;
+        const wp = new THREE.Vector3();
+        d.dialAnchor.getWorldPosition(wp);
+        spawnBurst(wp, {
+          count: targetIdx === dialObj.id ? 46 : 26,
+          colors: d.unlocked ? [0x72d4ff, 0xffe49c, 0xffffff] : [0xf59e0b, 0xffb347, 0xffe49c],
+          speed: 2.9,
+          upBias: 1.0,
+          life: 0.92,
+          spread: 0.18,
+        });
+      }
+
+      box2Broken = box2.dials.filter((d) => d.unlocked).length;
       if (box2Broken < 3) {
-        onSfx?.('seal');
+        onSfx?.('lever');
       } else {
+        for (const d of box2.dials) d.hit.visible = false;
         beginBox2ToEnvTransition();
       }
     }
@@ -5241,11 +5374,16 @@ export function createGift3DEngine(containerEl) {
         triggerBox1Step();
       } else if (phase === 'box2') {
         if (box2.variant === 'constellation') {
-          const next = box2.gems[box2.activeGemIndex];
-          if (next) tapConstellationGem(next);
+          const sm = box2.simon;
+          if (sm.mode !== 'input') {
+            sm.mode = 'input';
+            sm.inputIdx = 0;
+          }
+          const nextId = sm.sequence[sm.inputIdx];
+          if (box2.gems[nextId]) tapConstellationGem(box2.gems[nextId]);
         } else if (box2.variant === 'dials') {
-          const next = box2.dials.find((d) => !d.unlocked);
-          if (next) unlockVaultDial(next);
+          const optIdx = getOptimalVaultLeverIndex();
+          if (box2.dials[optIdx]) unlockVaultDial(box2.dials[optIdx]);
         } else {
           const next = box2.seals.find((s) => !s.broken);
           if (next) breakBox2Seal(next);
@@ -5443,7 +5581,7 @@ export function createGift3DEngine(containerEl) {
           if (box2.variant === 'constellation') {
             for (const h of hits) {
               const idx = h.object.userData.gemIndex;
-              if (idx !== undefined && box2.gems[idx] && !box2.gems[idx].lit) {
+              if (idx !== undefined && box2.gems[idx]) {
                 tapConstellationGem(box2.gems[idx]);
                 return;
               }
@@ -5451,7 +5589,7 @@ export function createGift3DEngine(containerEl) {
           } else if (box2.variant === 'dials') {
             for (const h of hits) {
               const idx = h.object.userData.dialIndex;
-              if (idx !== undefined && box2.dials[idx] && !box2.dials[idx].unlocked) {
+              if (idx !== undefined && box2.dials[idx]) {
                 unlockVaultDial(box2.dials[idx]);
                 return;
               }
@@ -5536,98 +5674,163 @@ export function createGift3DEngine(containerEl) {
         }
       }
 
-      // Octagonal jewel box ('ga'): 4-Gem Star Constellation puzzle animations & 5s idle blink hint
+      // Octagonal jewel box ('ga'): 4-Level Simon Says state machine, jewel flashes & clean progress rays
       if (box2.variant === 'constellation' && (phase === 'box2' || phase === 'trans_b2_env')) {
-        const hintActive = phase === 'box2' && box2HintElapsed >= 5.0;
-        const blinkT = hintActive ? box2HintElapsed - 5.0 : 0;
-        const ramp = hintActive ? clamp(blinkT / 0.42, 0, 1) : 0;
-        const cycle = (blinkT % 1.10) / 1.10;
-        const blink = hintActive ? Math.pow(Math.sin(cycle * Math.PI), 1.7) * ramp : 0;
-        const softPulse = (Math.sin(t * 4.2) + 1) * 0.5;
+        const sm = box2.simon;
+        const softPulse = (Math.sin(t * 3.8) + 1) * 0.5;
 
+        if (phase === 'box2') {
+          if (sm.mode === 'wait') {
+            sm.timer += dt;
+            if (sm.timer >= 0.65) startSimonPlayback();
+          } else if (sm.mode === 'playing') {
+            sm.timer += dt;
+            const stepDur = sm.playLit ? 0.44 : 0.22;
+            if (sm.timer >= stepDur) {
+              sm.timer = 0;
+              if (sm.playLit) {
+                sm.playLit = false;
+              } else {
+                sm.playIdx++;
+                if (sm.playIdx < sm.level) {
+                  sm.playLit = true;
+                  const gid = sm.sequence[sm.playIdx];
+                  if (box2.gems[gid]) {
+                    box2.gems[gid].flashT = 0.44;
+                    onSfx?.('gem' + gid);
+                  }
+                } else {
+                  sm.mode = 'input';
+                  sm.inputIdx = 0;
+                  box2HintElapsed = 0;
+                }
+              }
+            }
+          } else if (sm.mode === 'roundWin') {
+            sm.timer += dt;
+            if (sm.timer >= 0.65) startSimonPlayback();
+          } else if (sm.mode === 'error') {
+            sm.timer += dt;
+            if (sm.timer >= 0.78) startSimonPlayback();
+          } else if (sm.mode === 'input') {
+            // After 5s of idle time waiting for input, replay the current level's sequence as a gentle reminder!
+            if (box2HintElapsed >= 5.0) {
+              box2HintElapsed = 0;
+              startSimonPlayback();
+            }
+          }
+        }
+
+        // Render each of the 4 jewel-colored gems cleanly (zero square halo clipping!)
         for (let i = 0; i < box2.gems.length; i++) {
           const g = box2.gems[i];
           if (g.wrongShakeT > 0) {
             g.wrongShakeT = Math.max(0, g.wrongShakeT - dt);
-            g.gemMesh.position.x = Math.sin(t * 58) * 0.04 * (g.wrongShakeT / 0.28);
+            g.gemMesh.position.x = Math.sin(t * 58) * 0.042 * (g.wrongShakeT / 0.36);
           } else {
             g.gemMesh.position.x = 0;
           }
 
-          if (g.lit) {
-            g.litT = Math.min(1, g.litT + dt * 2.8);
-            const e = easeOutBack(g.litT);
-            g.gemMat.color.setHex(0xffe6d6);
-            g.gemMat.emissive.setHex(0xffb88c).lerp(new THREE.Color(0xc87aff), 0.32);
-            g.gemMat.emissiveIntensity = 1.05 + softPulse * 0.22;
-            g.gemMesh.rotation.y += dt * 1.1;
-            g.gemMesh.scale.set(0.98, 1.38 + Math.sin(t * 3.0 + i) * 0.05, 0.98);
-            g.haloMat.color.setHex(0xffd2b8);
-            g.haloMat.opacity = 0.28 + softPulse * 0.14;
-            g.halo.scale.setScalar(0.92 + softPulse * 0.08);
-            g.beamMat.opacity = clamp(e, 0, 1) * (0.85 + softPulse * 0.15);
-            g.beam.scale.set(1, 1, clamp(e, 0.01, 1));
-          } else if (i === box2.activeGemIndex && phase === 'box2') {
-            // Active target gem glows warmly & unmistakably blinks after 5s idle!
-            g.gemMat.color.setHex(0xffd9c4);
-            g.gemMat.emissive.setHex(0xffa970).lerp(new THREE.Color(0xffe8a8), blink * 0.65);
-            g.gemMat.emissiveIntensity = 0.62 + softPulse * 0.28 + blink * 0.85;
-            g.gemMesh.rotation.y += dt * 1.65;
-            const sPop = 1.02 + softPulse * 0.07 + blink * 0.14;
-            g.gemMesh.scale.set(0.95 * sPop, 1.34 * sPop, 0.95 * sPop);
-            g.haloMat.color.setHex(0xffe0a8);
-            g.haloMat.opacity = 0.22 + softPulse * 0.18 + blink * 0.56;
-            g.halo.scale.setScalar(0.96 + softPulse * 0.12 + blink * 0.38);
-            g.beamMat.opacity = 0;
+          if (g.flashT > 0) g.flashT = Math.max(0, g.flashT - dt);
+          const fFrac = clamp(g.flashT / 0.44, 0, 1);
+          const fGlow = Math.sin(fFrac * Math.PI); // Smooth bright bell curve
+          const isError = sm.mode === 'error';
+
+          if (isError) {
+            g.gemMat.color.setHex(0xff5268);
+            g.gemMat.emissive.setHex(0xff2944);
+            g.gemMat.emissiveIntensity = 0.85 * Math.sin(clamp(sm.timer / 0.45, 0, 1) * Math.PI);
+            g.haloMat.color.setHex(0xff4455);
+            g.haloMat.opacity = 0.42 * Math.sin(clamp(sm.timer / 0.45, 0, 1) * Math.PI);
+            g.halo.scale.setScalar(1.05);
+          } else if (fGlow > 0.01) {
+            g.gemMat.color.setHex(g.spec.baseHex).lerp(new THREE.Color(g.spec.litHex), fGlow);
+            g.gemMat.emissive.setHex(g.spec.emissiveHex).lerp(new THREE.Color(0xffffff), fGlow * 0.32);
+            g.gemMat.emissiveIntensity = 0.14 + fGlow * 1.55;
+            g.gemMesh.rotation.y += dt * (0.4 + fGlow * 3.0);
+            const pop = 1 + fGlow * 0.20;
+            g.gemMesh.scale.set(0.95 * pop, 1.32 * pop, 0.95 * pop);
+            g.haloMat.color.setHex(g.spec.haloHex);
+            g.haloMat.opacity = fGlow * 0.72;
+            g.halo.scale.setScalar(0.92 + fGlow * 0.32);
           } else {
-            // Future unlit gem rests calm & jewel-dark
-            g.gemMat.color.setHex(0x521e78);
-            g.gemMat.emissive.setHex(0x7c32b0);
-            g.gemMat.emissiveIntensity = 0.08;
-            g.gemMesh.rotation.y += dt * 0.25;
-            g.gemMesh.scale.set(0.92, 1.28, 0.92);
+            g.gemMat.color.setHex(g.spec.baseHex);
+            g.gemMat.emissive.setHex(g.spec.emissiveHex);
+            g.gemMat.emissiveIntensity = 0.12 + softPulse * 0.05;
+            g.gemMesh.rotation.y += dt * 0.30;
+            g.gemMesh.scale.set(0.95, 1.32, 0.95);
             g.haloMat.opacity = 0;
-            g.beamMat.opacity = 0;
+          }
+        }
+
+        // Render the 4 clean level-progress golden rays growing strictly outward from the center star
+        for (const ray of box2.levelBeams) {
+          if (ray.lit) {
+            ray.litT = Math.min(1, ray.litT + dt * 3.2);
+            const e = easeOutCubic(ray.litT);
+            ray.beamMat.opacity = e * (0.86 + softPulse * 0.14);
+            ray.beam.scale.set(1, 1, Math.max(0.01, e));
+          } else {
+            ray.beamMat.opacity = 0;
+            ray.beam.scale.set(1, 1, 0.01);
           }
         }
 
         const litFrac = box2Broken / 4;
-        box2.medStarMat.emissiveIntensity = 0.16 + litFrac * 0.95;
-        box2.medallionGroup.rotation.y += dt * (0.28 + litFrac * 0.9);
+        box2.medStarMat.emissiveIntensity = 0.18 + litFrac * 0.95;
+        box2.medallionGroup.rotation.y += dt * (0.25 + litFrac * 0.85);
       }
 
-      // Hexagonal graphite vault ('s'): 3 Mechanical Rotating Locks animations & 5s idle blink hint
+      // Hexagonal graphite vault ('s'): 3 Coupled Mechanical Levers + 5s smart optimal-lever blink hint!
       if (box2.variant === 'dials' && (phase === 'box2' || phase === 'trans_b2_env')) {
         const hintActive = phase === 'box2' && box2HintElapsed >= 5.0;
         const blinkT = hintActive ? box2HintElapsed - 5.0 : 0;
         const ramp = hintActive ? clamp(blinkT / 0.42, 0, 1) : 0;
         const cycle = (blinkT % 1.15) / 1.15;
         const blink = hintActive ? Math.pow(Math.sin(cycle * Math.PI), 1.8) * ramp : 0;
+        const optimalIdx = hintActive ? getOptimalVaultLeverIndex() : -1;
+
+        // Smoothly rotate top spoked vault wheel as mechanical gears turn!
+        box2.wheelGroup.rotation.y = lerp(box2.wheelGroup.rotation.y, box2.wheelTargetRot, clamp(dt * 7.5, 0, 1));
 
         for (let i = 0; i < box2.dials.length; i++) {
           const d = box2.dials[i];
+          const targetVal = d.unlocked ? 1 : 0;
+          d.animVal = lerp(d.animVal, targetVal, clamp(dt * 9.5, 0, 1));
+          d.leverPivot.rotation.z = lerp(Math.PI / 3.4, 0, d.animVal);
+
+          if (d.flashT > 0) d.flashT = Math.max(0, d.flashT - dt);
+          const tapFlash = clamp(d.flashT / 0.45, 0, 1);
+          const isHint = i === optimalIdx;
+
           if (d.unlocked) {
-            d.unlockT = Math.min(1, d.unlockT + dt * 2.4);
-            const e = easeOutBack(d.unlockT);
-            d.leverPivot.rotation.z = lerp(Math.PI / 4, 0, e);
             d.coreMat.color.setHex(0x72dcff);
             d.coreMat.emissive.setHex(0x46c8ff);
-            d.coreMat.emissiveIntensity = 1.05;
+            d.coreMat.emissiveIntensity = 1.0 + tapFlash * 0.6 + (isHint ? blink * 0.7 : 0);
             d.tickMat.emissive.setHex(0x46c8ff);
             d.tickMat.emissiveIntensity = 0.85;
-            d.auraMat.color.setHex(0x66d4ff);
-            d.auraMat.opacity = 0.20 * (1 - clamp((d.unlockT - 0.5) * 2, 0, 1));
+            if (d.lidLedMat) {
+              d.lidLedMat.color.setHex(0x72dcff);
+              d.lidLedMat.emissive.setHex(0x46c8ff);
+              d.lidLedMat.emissiveIntensity = 1.05;
+            }
+            d.auraMat.color.setHex(isHint ? 0xffd268 : 0x66d4ff);
+            d.auraMat.opacity = Math.max(tapFlash * 0.32, isHint ? blink * 0.58 : 0);
+            if (isHint && blink > 0.015) d.aura.scale.setScalar(0.92 + blink * 0.24);
           } else {
             d.coreMat.color.setHex(0xf59e0b);
             d.coreMat.emissive.setHex(0xf59e0b);
-            d.coreMat.emissiveIntensity = 0.55 + blink * 0.95;
+            d.coreMat.emissiveIntensity = 0.55 + tapFlash * 0.55 + (isHint ? blink * 1.0 : 0);
             d.tickMat.emissive.setHex(0xf59e0b);
-            d.tickMat.emissiveIntensity = 0.14 + blink * 0.72;
-            d.auraMat.color.setHex(0xffc85a);
-            d.auraMat.opacity = blink * 0.62;
-            if (blink > 0.015) {
-              d.aura.scale.setScalar(0.92 + blink * 0.24);
+            d.tickMat.emissiveIntensity = 0.16 + (isHint ? blink * 0.75 : 0);
+            if (d.lidLedMat) {
+              d.lidLedMat.color.setHex(0xf59e0b);
+              d.lidLedMat.emissive.setHex(0xf59e0b);
+              d.lidLedMat.emissiveIntensity = 0.65 + (isHint ? blink * 0.8 : 0);
             }
+            d.auraMat.color.setHex(0xffc85a);
+            d.auraMat.opacity = Math.max(tapFlash * 0.28, isHint ? blink * 0.64 : 0);
+            if (isHint && blink > 0.015) d.aura.scale.setScalar(0.92 + blink * 0.26);
           }
         }
       }

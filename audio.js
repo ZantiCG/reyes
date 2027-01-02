@@ -697,6 +697,33 @@ export function createSoundEngine() {
           break;
         }
 
+        case 'gem0':
+        case 'gem1':
+        case 'gem2':
+        case 'gem3': {
+          // Pure crystalline harp notes for Gabriela's 4-level Simon Says (C5, E5, G5, B5)
+          const notes = { gem0: 523.25, gem1: 659.25, gem2: 783.99, gem3: 987.77 };
+          const f = notes[name] || 523.25;
+          playTone({ freq: f, type: 'sine', startTime: t, duration: 0.42, attack: 0.008, gain: 0.16 });
+          playTone({ freq: f * 2, type: 'triangle', startTime: t, duration: 0.24, attack: 0.006, gain: 0.05 });
+          break;
+        }
+
+        case 'simonError': {
+          // Gentle warm descending two-note nudge (non-harsh!)
+          playTone({ freq: 311.13, endFreq: 277.18, type: 'triangle', startTime: t, duration: 0.18, attack: 0.01, gain: 0.12 });
+          playTone({ freq: 246.94, endFreq: 220.0, type: 'sine', startTime: t + 0.14, duration: 0.24, attack: 0.01, gain: 0.11 });
+          break;
+        }
+
+        case 'lever': {
+          // Crisp mechanical vault lever clack + gear ratchet
+          playNoise({ startTime: t, duration: 0.06, filterType: 'bandpass', freq: 1800, endFreq: 900, q: 2.2, attack: 0.003, gain: 0.16 });
+          playTone({ freq: 195, endFreq: 118, type: 'triangle', startTime: t, duration: 0.11, attack: 0.004, gain: 0.15 });
+          playTone({ freq: 620, endFreq: 780, type: 'sine', startTime: t + 0.05, duration: 0.12, attack: 0.006, gain: 0.08 });
+          break;
+        }
+
         case 'fanfare': {
           // Epic celestial Dmaj9 reveal chord + shimmer + sub warmth
           playTone({ freq: 73.42, type: 'sine', startTime: t, duration: 1.8, attack: 0.08, gain: 0.22 });
