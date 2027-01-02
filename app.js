@@ -1,8 +1,10 @@
-import { createGift3DEngine } from './scene3d.js?v=8';
-import { createSoundEngine, TRACKS } from './audio.js?v=8';
+import { createGift3DEngine } from './scene3d.js?v=9';
+import { createSoundEngine, TRACKS } from './audio.js?v=9';
 
 /* =========================================================================
  * 1. Personalized Profiles (?p=g | ?p=ga | ?p=s)
+ *    Tip: edit `behaviorBase`, `behaviorEvents`, and `behaviorTarget` below
+ *    (behaviorTarget = behaviorBase + sum of deltas).
  * ========================================================================= */
 const PROFILES = {
   g: {
@@ -17,6 +19,15 @@ const PROFILES = {
     introTitle: 'Regalo para Gabriel',
     introSubtitle: 'SS. MM. los Reyes Magos de Oriente',
     behaviorSubtitle: 'Consultando los archivos reales de Oriente...',
+    behaviorBase: 58,
+    behaviorTarget: 92,
+    behaviorEvents: [
+      { label: 'Ayudar en casa sin que te lo pidan', delta: 14 },
+      { label: 'Enfados tontos', delta: -9 },
+      { label: 'Cocinar para la familia', delta: 16 },
+      { label: 'Llegar tarde a algún plan', delta: -6 },
+      { label: 'Buen rollo todo el año', delta: 19 },
+    ],
     behaviorVerdict: '92% — Aprobado con nota. Sus Majestades autorizan la entrega.',
     dedication: 'Sabíamos exactamente lo que querías. Prepárate para vivir entre CIELOS en el Movistar Arena.',
   },
@@ -32,7 +43,16 @@ const PROFILES = {
     introTitle: 'Regalo para Gabriela',
     introSubtitle: 'SS. MM. los Reyes Magos de Oriente',
     behaviorSubtitle: 'Consultando los archivos reales de Oriente...',
-    behaviorVerdict: '92% — Aprobado con nota. Sus Majestades autorizan la entrega.',
+    behaviorBase: 62,
+    behaviorTarget: 95,
+    behaviorEvents: [
+      { label: 'Detalles con los tuyos', delta: 15 },
+      { label: 'Tardar en elegir película', delta: -7 },
+      { label: 'Paciencia infinita', delta: 16 },
+      { label: 'Robar patatas del plato', delta: -5 },
+      { label: 'Risas aseguradas todo el año', delta: 14 },
+    ],
+    behaviorVerdict: '95% — Sobresaliente real. Sus Majestades autorizan la entrega.',
     dedication: 'Tu sitio está reservado para vivir entre CIELOS en directo en Madrid.',
   },
   s: {
@@ -47,7 +67,16 @@ const PROFILES = {
     introTitle: 'Regalo para Santiago',
     introSubtitle: 'SS. MM. los Reyes Magos de Oriente',
     behaviorSubtitle: 'Consultando los archivos reales de Oriente...',
-    behaviorVerdict: '92% — Aprobado con nota. Sus Majestades autorizan la entrega.',
+    behaviorBase: 60,
+    behaviorTarget: 91,
+    behaviorEvents: [
+      { label: 'Organizar sorpresas', delta: 17 },
+      { label: 'Dejar cosas para el último día', delta: -10 },
+      { label: 'Cocinar para la familia', delta: 14 },
+      { label: 'Enfados con el ordenador', delta: -6 },
+      { label: 'Cumplir siempre con los tuyos', delta: 16 },
+    ],
+    behaviorVerdict: '91% — Aprobado con nota. Sus Majestades autorizan la entrega.',
     dedication: 'Esta noche entre CIELOS en Madrid no te la podías perder. Nos vemos allí.',
   },
 };
@@ -79,10 +108,13 @@ const PHASE_COPY = {
 const COUNTDOWN_NOTE = 'Domingo 21 de marzo de 2027 · 20:30 h · Movistar Arena';
 const COUNTDOWN_DONE_NOTE = 'Hoy es el gran día. Nos vemos en el Movistar Arena.';
 const CONCERT_TARGET_MS = new Date('2027-03-21T20:30:00+01:00').getTime();
-const BEHAVIOR_TARGET_PCT = 92;
-const BEHAVIOR_DURATION_MS = 2200;
-const BEHAVIOR_REVEAL_DELAY_MS = 1300;
-const BEHAVIOR_BAR_DELAY_MS = 1850;
+const BEHAVIOR_REVEAL_DELAY_MS = 1100;
+const BEHAVIOR_BASE_START_DELAY_MS = 1520;
+const BEHAVIOR_BASE_DURATION_MS = 700;
+const BEHAVIOR_BASE_HOLD_MS = 420;
+const BEHAVIOR_EVENT_ANIM_MS = 620;
+const BEHAVIOR_EVENT_HOLD_MS = 430;
+const BEHAVIOR_LOG_MAX = 3;
 const FONT_WAIT_MS = 600;
 const HUD_FADE_MS = 180;
 
@@ -147,11 +179,13 @@ const dom = {
   ticketSignature: $('ticket-signature'),
   btnStart: $('btn-start'),
 
-  // Cap 1 — Behavior Meter (0% -> 92%)
+  // Cap 1 — Live Dynamic Behavior Calculator
   behaviorSubtitle: $('behavior-subtitle'),
   behaviorPct: $('behavior-pct'),
   behaviorBar: $('behavior-bar'),
   meterFill: $('meter-fill'),
+  behaviorActiveEvent: $('behavior-active-event'),
+  behaviorLog: $('behavior-log'),
   behaviorVerdict: $('behavior-verdict'),
   btnBehaviorNext: $('btn-behavior-next'),
 
@@ -352,7 +386,7 @@ function goToChapter(index) {
 }
 
 /* =========================================================================
- * 8. Cap. 1 — Choreographed Behavior Bar: question -> slide up -> 0% -> 92%
+ * 8. Cap. 1 — Dynamic Behavior Calculator: base -> +/- events -> final score
  * ========================================================================= */
 function cancelBehaviorAnimation() {
   if (state.behaviorAnimId) {
@@ -361,6 +395,24 @@ function cancelBehaviorAnimation() {
   }
   state.behaviorTimers.forEach((id) => clearTimeout(id));
   state.behaviorTimers = [];
+}
+
+function getBehaviorEvents() {
+  return Array.isArray(profile.behaviorEvents) ? profile.behaviorEvents : [];
+}
+
+function getBehaviorTarget() {
+  if (typeof profile.behaviorTarget === 'number' && Number.isFinite(profile.behaviorTarget)) {
+    return clamp(Math.round(profile.behaviorTarget), 0, 100);
+  }
+  const base = Number(profile.behaviorBase) || 0;
+  const total = getBehaviorEvents().reduce((sum, ev) => sum + (Number(ev.delta) || 0), base);
+  return clamp(Math.round(total), 0, 100);
+}
+
+function formatDelta(delta) {
+  const rounded = Math.round(Number(delta) || 0);
+  return `${rounded > 0 ? '+' : ''}${rounded}%`;
 }
 
 function setBehaviorBarValue(pct) {
@@ -375,6 +427,64 @@ function setBehaviorBarValue(pct) {
   }
 }
 
+function setBehaviorPulse(direction) {
+  const isUp = direction === 'up';
+  const isDown = direction === 'down';
+  dom.meterFill?.classList.toggle('is-up', isUp);
+  dom.meterFill?.classList.toggle('is-down', isDown);
+  dom.behaviorPct?.classList.toggle('is-up', isUp);
+  dom.behaviorPct?.classList.toggle('is-down', isDown);
+}
+
+function setBehaviorActiveEvent(label, badgeText, tone = 'neutral') {
+  const el = dom.behaviorActiveEvent;
+  if (!el) return;
+
+  el.classList.remove('is-neutral', 'is-positive', 'is-negative', 'is-done', 'is-pop');
+  el.textContent = '';
+
+  const labelEl = document.createElement('span');
+  labelEl.className = 'behavior-event-label';
+  labelEl.textContent = label;
+
+  const deltaEl = document.createElement('span');
+  deltaEl.className = `behavior-event-delta is-${tone}`;
+  deltaEl.textContent = badgeText;
+
+  el.appendChild(labelEl);
+  el.appendChild(deltaEl);
+
+  el.classList.add(`is-${tone}`, 'is-visible');
+  // Force reflow so the subtle pop animation replays on each factor
+  void el.offsetWidth;
+  el.classList.add('is-pop');
+}
+
+function appendBehaviorLog(label, delta) {
+  const log = dom.behaviorLog;
+  if (!log) return;
+  const isPositive = delta >= 0;
+
+  const row = document.createElement('div');
+  row.className = 'behavior-log-item';
+
+  const labelEl = document.createElement('span');
+  labelEl.className = 'behavior-log-label';
+  labelEl.textContent = label;
+
+  const deltaEl = document.createElement('span');
+  deltaEl.className = `behavior-log-delta ${isPositive ? 'is-positive' : 'is-negative'}`;
+  deltaEl.textContent = formatDelta(delta);
+
+  row.appendChild(labelEl);
+  row.appendChild(deltaEl);
+
+  log.insertBefore(row, log.firstChild);
+  while (log.children.length > BEHAVIOR_LOG_MAX) {
+    log.removeChild(log.lastElementChild);
+  }
+}
+
 function resetBehaviorBar() {
   cancelBehaviorAnimation();
   dom.chBehavior?.classList.remove('is-revealed');
@@ -382,86 +492,116 @@ function resetBehaviorBar() {
   dom.btnBehaviorNext?.classList.add('is-hidden');
   dom.behaviorBar?.classList.remove('is-complete');
   dom.meterFill?.classList.remove('is-complete');
+  setBehaviorPulse(null);
+  if (dom.behaviorActiveEvent) {
+    dom.behaviorActiveEvent.classList.remove('is-visible', 'is-pop', 'is-neutral', 'is-positive', 'is-negative', 'is-done');
+    dom.behaviorActiveEvent.textContent = '';
+  }
+  if (dom.behaviorLog) {
+    dom.behaviorLog.textContent = '';
+  }
   setBehaviorBarValue(0);
 }
 
-function revealBehaviorVerdict() {
-  setBehaviorBarValue(BEHAVIOR_TARGET_PCT);
+function revealBehaviorVerdict(targetScore) {
+  setBehaviorPulse(null);
+  setBehaviorBarValue(targetScore);
   dom.behaviorBar?.classList.add('is-complete');
   dom.meterFill?.classList.add('is-complete');
+  setBehaviorActiveEvent('Cálculo completado', `${targetScore}%`, 'done');
   dom.behaviorVerdict?.classList.remove('is-hidden');
   dom.btnBehaviorNext?.classList.remove('is-hidden');
 }
 
-// Suspenseful ease-out: fast-ish up to ~75%, then slows through 85% -> 92%
-function behaviorEase(t) {
-  const split = 0.55;
-  const knee = 75;
-  if (t <= split) {
-    const u = t / split;
-    return knee * (1 - Math.pow(1 - u, 2));
-  }
-  const u = (t - split) / (1 - split);
-  const easedTail = 1 - Math.pow(1 - u, 2.6);
-  return knee + (BEHAVIOR_TARGET_PCT - knee) * easedTail;
+function animateBehaviorValue(fromVal, toVal, durationMs, isCurrent, onDone) {
+  let startTime = null;
+  const tick = (now) => {
+    if (!isCurrent()) {
+      state.behaviorAnimId = 0;
+      return;
+    }
+    if (startTime === null) startTime = now;
+    const progress = clamp((now - startTime) / durationMs, 0, 1);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const current = fromVal + (toVal - fromVal) * eased;
+    setBehaviorBarValue(progress >= 1 ? toVal : current);
+
+    if (progress < 1) {
+      state.behaviorAnimId = requestAnimationFrame(tick);
+    } else {
+      state.behaviorAnimId = 0;
+      onDone();
+    }
+  };
+  state.behaviorAnimId = requestAnimationFrame(tick);
 }
 
 function runBehaviorAnimation() {
-  // 1-2. Cancel previous timers / rAF and reset visuals immediately
   resetBehaviorBar();
   const myToken = state.transitionToken;
   const isCurrent = () => state.transitionToken === myToken && state.chapter === 1;
+  const baseScore = clamp(Math.round(Number(profile.behaviorBase) || 0), 0, 100);
+  const events = getBehaviorEvents();
+  const finalScore = getBehaviorTarget();
 
-  // Phase A (0 - 1300ms): only the centered question is visible.
-  // Phase B: question glides up, meter card fades in.
-  state.behaviorTimers.push(
-    window.setTimeout(() => {
+  const schedule = (fn, delayMs) => {
+    const id = window.setTimeout(() => {
       if (!isCurrent()) return;
-      dom.chBehavior?.classList.add('is-revealed');
-    }, BEHAVIOR_REVEAL_DELAY_MS)
-  );
+      fn();
+    }, delayMs);
+    state.behaviorTimers.push(id);
+  };
 
-  // Phase C: bar fills 0 -> 92 with suspenseful easing and soft ticks
-  state.behaviorTimers.push(
-    window.setTimeout(() => {
-      if (!isCurrent()) return;
-      const tickMilestones = new Set([20, 40, 60, 75, 84, 89, 91]);
-      const playedTicks = new Set();
-      let startTime = null;
+  // Phase A (0 - 1100ms): only the centered question is visible.
+  // Phase B: question glides up, meter card reveals.
+  schedule(() => {
+    dom.chBehavior?.classList.add('is-revealed');
+  }, BEHAVIOR_REVEAL_DELAY_MS);
 
-      const tick = (now) => {
-        if (!isCurrent()) {
-          state.behaviorAnimId = 0;
-          return;
-        }
-        if (startTime === null) startTime = now;
-        const progress = clamp((now - startTime) / BEHAVIOR_DURATION_MS, 0, 1);
-        const value = progress >= 1 ? BEHAVIOR_TARGET_PCT : behaviorEase(progress);
-        setBehaviorBarValue(value);
+  // Run a single factor step (Phase C), then recurse until Phase D
+  const runEventStep = (index, runningScore) => {
+    if (!isCurrent()) return;
+    if (index >= events.length) {
+      // Phase D: lock exact final score, chime, vibrate, reveal verdict + next button
+      sound.playSfx('wrapped');
+      vibrate([18, 28, 28]);
+      revealBehaviorVerdict(finalScore);
+      return;
+    }
 
-        const rounded = Math.round(value);
-        tickMilestones.forEach((m) => {
-          if (rounded >= m && !playedTicks.has(m)) {
-            playedTicks.add(m);
-            sound.playSfx('tap');
-          }
-        });
+    const ev = events[index];
+    const delta = Number(ev.delta) || 0;
+    const isPositive = delta >= 0;
+    const isLast = index === events.length - 1;
+    const nextScore = isLast ? finalScore : clamp(Math.round(runningScore + delta), 0, 100);
 
-        if (progress < 1) {
-          state.behaviorAnimId = requestAnimationFrame(tick);
-        } else {
-          // Phase D: lock 92, chime, vibrate, reveal verdict + next button
-          state.behaviorAnimId = 0;
-          setBehaviorBarValue(BEHAVIOR_TARGET_PCT);
-          sound.playSfx('wrapped');
-          vibrate([18, 28, 28]);
-          revealBehaviorVerdict();
-        }
-      };
+    setBehaviorActiveEvent(ev.label, formatDelta(delta), isPositive ? 'positive' : 'negative');
+    setBehaviorPulse(isPositive ? 'up' : 'down');
+    sound.playSfx(isPositive ? 'tap' : 'shake');
+    if (!isPositive) vibrate(16);
 
-      state.behaviorAnimId = requestAnimationFrame(tick);
-    }, BEHAVIOR_BAR_DELAY_MS)
-  );
+    animateBehaviorValue(runningScore, nextScore, BEHAVIOR_EVENT_ANIM_MS, isCurrent, () => {
+      schedule(() => {
+        setBehaviorPulse(null);
+        appendBehaviorLog(ev.label, delta);
+        runEventStep(index + 1, nextScore);
+      }, BEHAVIOR_EVENT_HOLD_MS);
+    });
+  };
+
+  // Phase B fill: 0% -> behaviorBase
+  schedule(() => {
+    setBehaviorActiveEvent('Valoración inicial del año', `${baseScore}%`, 'neutral');
+    setBehaviorPulse('up');
+    sound.playSfx('tap');
+
+    animateBehaviorValue(0, baseScore, BEHAVIOR_BASE_DURATION_MS, isCurrent, () => {
+      setBehaviorPulse(null);
+      schedule(() => {
+        runEventStep(0, baseScore);
+      }, BEHAVIOR_BASE_HOLD_MS);
+    });
+  }, BEHAVIOR_BASE_START_DELAY_MS);
 }
 
 function startBehaviorChapter() {
@@ -1007,7 +1147,7 @@ function bindEvents() {
   // Keep player UI synced with audio engine state
   sound.onStateChange(syncPlayerUI);
 
-  // Cap 0 -> Cap 1 (0% -> 92% behavior bar)
+  // Cap 0 -> Cap 1 (Dynamic live behavior calculator)
   dom.btnStart?.addEventListener('click', () => {
     sound.unlock();
     sound.playSfx('wrapped');

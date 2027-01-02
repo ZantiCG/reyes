@@ -20,6 +20,98 @@ const FONT_BODY = '"Plus Jakarta Sans", "Outfit", system-ui, sans-serif';
 const FONT_SERIF = '"Cormorant Garamond", Georgia, "Times New Roman", serif';
 const FONT_SIGNATURE = '"Great Vibes", "Cormorant Garamond", cursive';
 
+function getVariantKey(profile) {
+  const k = String(profile?.key || '').trim().toLowerCase();
+  if (k === 'ga' || k === 'gabriela') return 'ga';
+  if (k === 's' || k === 'santi' || k === 'santiago') return 's';
+  return 'g';
+}
+
+function getVariantTheme(variant) {
+  if (variant === 'ga') {
+    return {
+      paperBase: '#0d523d',
+      paperLight: 'rgba(220,255,240,0.028)',
+      paperDark: 'rgba(2,22,16,0.036)',
+      paperStroke: 'rgba(240, 194, 174, 0.13)',
+      paperDot: 'rgba(255, 218, 200, 0.15)',
+      velvetColor: 0x052219,
+      ribbonStops: ['#b97d68', '#ecc0ad', '#ffe4d6', '#dfab95', '#9f6753'],
+      ribbonStitch: 'rgba(116,66,48,0.52)',
+      ribbonEdge: 'rgba(255,232,220,0.68)',
+      ribbonTint: 0xffd9c8,
+      bowTint: 0xf4c2ad,
+      trimColor: 0xe8b4a0,
+      knotColor: 0xedb8a2,
+      tagBorder: '#cf927d',
+      tagBorderSoft: 'rgba(198,136,114,0.58)',
+      tagEyeletBg: '#0c4634',
+      tagTextDark: '#102a22',
+      tagMeta: '#735042',
+      tagCrown: '#c98870',
+      tagEdgeHex: 0xd49a84,
+      seamHex: 0xffd0b8,
+      box1Burst: [0xffd9c8, 0xf4c2ad, 0xc8a4ff, 0xffffff],
+      box2InnerGlow: 0xd4a4ff,
+      box2Burst: [0xf7c5b4, 0xc97eff, 0xffe8b2, 0xffffff],
+    };
+  }
+  if (variant === 's') {
+    return {
+      paperBase: '#112b66',
+      paperLight: 'rgba(225,240,255,0.030)',
+      paperDark: 'rgba(4,12,34,0.036)',
+      paperStroke: 'rgba(218, 232, 250, 0.12)',
+      paperDot: 'rgba(235, 244, 255, 0.14)',
+      velvetColor: 0x08132e,
+      ribbonStops: ['#8d9db4', '#d8e3f2', '#ffffff', '#c4d2e5', '#7c8da5'],
+      ribbonStitch: 'rgba(54,72,98,0.50)',
+      ribbonEdge: 'rgba(248,252,255,0.75)',
+      ribbonTint: 0xeef4fc,
+      bowTint: 0xe8f0fa,
+      trimColor: 0xe2eaf4,
+      knotColor: 0xdbe6f4,
+      tagBorder: '#8fa4bf',
+      tagBorderSoft: 'rgba(128,150,178,0.58)',
+      tagEyeletBg: '#112b66',
+      tagTextDark: '#0e1e42',
+      tagMeta: '#4a5f7d',
+      tagCrown: '#92a8c4',
+      tagEdgeHex: 0xadbcd0,
+      seamHex: 0xcbe4ff,
+      box1Burst: [0xeef6ff, 0x8bc9ff, 0xd8a852, 0xffffff],
+      box2InnerGlow: 0xe0aa4c,
+      box2Burst: [0xd9a84e, 0x72d4ff, 0xffe49c, 0xffffff],
+    };
+  }
+  return {
+    paperBase: '#730f25',
+    paperLight: 'rgba(255,215,170,0.024)',
+    paperDark: 'rgba(20,0,6,0.032)',
+    paperStroke: 'rgba(244, 198, 104, 0.085)',
+    paperDot: 'rgba(255, 224, 148, 0.09)',
+    velvetColor: 0x260510,
+    ribbonStops: ['#c8922d', '#f6d57c', '#ffeab0', '#e8b954', '#b98020'],
+    ribbonStitch: 'rgba(125,78,10,0.55)',
+    ribbonEdge: 'rgba(255,244,200,0.68)',
+    ribbonTint: 0xffe6a3,
+    bowTint: 0xffdf78,
+    trimColor: 0xf4c861,
+    knotColor: 0xf6cc68,
+    tagBorder: '#c99330',
+    tagBorderSoft: 'rgba(176,120,26,0.55)',
+    tagEyeletBg: '#4e1222',
+    tagTextDark: '#2d0c18',
+    tagMeta: '#8d6424',
+    tagCrown: '#c68d26',
+    tagEdgeHex: 0xc99330,
+    seamHex: 0xffdd78,
+    box1Burst: [0xffe796, 0xffc64b, 0xffffff],
+    box2InnerGlow: 0x69cbff,
+    box2Burst: [0x6ce2ff, 0xffe48e, 0xffffff, 0x4bc8ff],
+  };
+}
+
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
 }
@@ -1025,34 +1117,35 @@ function createContactShadowTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-function createRoyalPaperTextures() {
+function createRoyalPaperTextures(variant = 'g') {
+  const theme = getVariantTheme(variant);
   const size = 512;
   const col = createCanvas(size, size);
   const cctx = col.getContext('2d');
   const bmp = createCanvas(size, size);
   const bctx = bmp.getContext('2d');
 
-  cctx.fillStyle = '#730f25';
+  cctx.fillStyle = theme.paperBase;
   cctx.fillRect(0, 0, size, size);
 
   bctx.fillStyle = '#808080';
   bctx.fillRect(0, 0, size, size);
 
   for (let y = 0; y < size; y += 4) {
-    cctx.fillStyle = y % 8 === 0 ? 'rgba(255,215,170,0.024)' : 'rgba(20,0,6,0.032)';
+    cctx.fillStyle = y % 8 === 0 ? theme.paperLight : theme.paperDark;
     cctx.fillRect(0, y, size, 1);
     bctx.fillStyle = y % 8 === 0 ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.09)';
     bctx.fillRect(0, y, size, 1);
   }
   for (let x = 0; x < size; x += 4) {
-    cctx.fillStyle = x % 8 === 0 ? 'rgba(255,220,180,0.022)' : 'rgba(20,0,6,0.028)';
+    cctx.fillStyle = x % 8 === 0 ? theme.paperLight : theme.paperDark;
     cctx.fillRect(x, 0, 1, size);
     bctx.fillStyle = x % 8 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)';
     bctx.fillRect(x, 0, 1, size);
   }
 
-  cctx.strokeStyle = 'rgba(244, 198, 104, 0.085)';
-  cctx.lineWidth = 1;
+  cctx.strokeStyle = theme.paperStroke;
+  cctx.lineWidth = variant === 'g' ? 1 : 1.2;
   bctx.strokeStyle = 'rgba(210, 210, 210, 0.16)';
   bctx.lineWidth = 1.2;
   const step = 64;
@@ -1066,7 +1159,7 @@ function createRoyalPaperTextures() {
       cctx.closePath();
       cctx.stroke();
 
-      cctx.fillStyle = 'rgba(255, 224, 148, 0.09)';
+      cctx.fillStyle = theme.paperDot;
       cctx.beginPath();
       cctx.arc(x, y, 2.2, 0, TWO_PI);
       cctx.fill();
@@ -1092,35 +1185,37 @@ function createRoyalPaperTextures() {
   const map = new THREE.CanvasTexture(col);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping;
-  map.repeat.set(0.48, 0.48);
+  map.repeat.set(variant === 'ga' ? 0.65 : 0.48, variant === 'ga' ? 0.65 : 0.48);
   const bumpMap = new THREE.CanvasTexture(bmp);
   bumpMap.wrapS = bumpMap.wrapT = THREE.MirroredRepeatWrapping;
-  bumpMap.repeat.set(0.48, 0.48);
+  bumpMap.repeat.set(variant === 'ga' ? 0.65 : 0.48, variant === 'ga' ? 0.65 : 0.48);
   return { map, bumpMap };
 }
 
-function createGoldRibbonTexture() {
+function createGoldRibbonTexture(variant = 'g') {
+  const theme = getVariantTheme(variant);
   const c = createCanvas(256, 256);
   const ctx = c.getContext('2d');
 
+  const [s0, s1, s2, s3, s4] = theme.ribbonStops;
   const g = ctx.createLinearGradient(0, 0, 256, 0);
-  g.addColorStop(0.0, '#c8922d');
-  g.addColorStop(0.18, '#f6d57c');
-  g.addColorStop(0.45, '#ffeab0');
-  g.addColorStop(0.75, '#e8b954');
-  g.addColorStop(1.0, '#b98020');
+  g.addColorStop(0.0, s0);
+  g.addColorStop(0.18, s1);
+  g.addColorStop(0.45, s2);
+  g.addColorStop(0.75, s3);
+  g.addColorStop(1.0, s4);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 256);
 
   for (let y = 0; y < 256; y += 2) {
-    ctx.fillStyle = y % 4 === 0 ? 'rgba(255,252,230,0.12)' : 'rgba(130,85,18,0.08)';
+    ctx.fillStyle = y % 4 === 0 ? 'rgba(255,252,245,0.12)' : 'rgba(60,40,30,0.07)';
     ctx.fillRect(0, y, 256, 1);
   }
 
-  ctx.fillStyle = 'rgba(255,244,200,0.68)';
+  ctx.fillStyle = theme.ribbonEdge;
   ctx.fillRect(10, 0, 4, 256);
   ctx.fillRect(242, 0, 4, 256);
-  ctx.strokeStyle = 'rgba(125,78,10,0.55)';
+  ctx.strokeStyle = theme.ribbonStitch;
   ctx.setLineDash([7, 5]);
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -1151,38 +1246,39 @@ function createBrushedGoldBumpTexture() {
   return tex;
 }
 
-function paintGiftTagCanvas(canvas, profile) {
+function paintGiftTagCanvas(canvas, profile, variant = 'g') {
+  const theme = getVariantTheme(variant);
   const ctx = canvas.getContext('2d');
   const bg = ctx.createLinearGradient(0, 0, 512, 300);
   bg.addColorStop(0, '#fffaf0');
-  bg.addColorStop(0.5, '#f6ecda');
-  bg.addColorStop(1, '#eadbc0');
+  bg.addColorStop(0.5, variant === 's' ? '#f1f5fa' : '#f6ecda');
+  bg.addColorStop(1, variant === 's' ? '#dde6f2' : '#eadbc0');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 300);
 
   for (let i = 0; i < 650; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(180,145,88,0.05)' : 'rgba(255,255,255,0.16)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(155,140,120,0.05)' : 'rgba(255,255,255,0.16)';
     ctx.fillRect(((i * 97) % 512), ((i * 131) % 300), 3, 1);
   }
 
-  ctx.strokeStyle = '#c99330';
+  ctx.strokeStyle = theme.tagBorder;
   ctx.lineWidth = 8;
   ctx.strokeRect(18, 18, 476, 264);
-  ctx.strokeStyle = 'rgba(176,120,26,0.55)';
+  ctx.strokeStyle = theme.tagBorderSoft;
   ctx.lineWidth = 2;
   ctx.strokeRect(30, 30, 452, 240);
 
-  ctx.fillStyle = '#c99330';
+  ctx.fillStyle = theme.tagBorder;
   ctx.beginPath();
   ctx.arc(62, 150, 19, 0, TWO_PI);
   ctx.fill();
-  ctx.fillStyle = '#4e1222';
+  ctx.fillStyle = theme.tagEyeletBg;
   ctx.beginPath();
   ctx.arc(62, 150, 10, 0, TWO_PI);
   ctx.fill();
 
   // Crisp vector royal crown mark
-  ctx.fillStyle = '#c68d26';
+  ctx.fillStyle = theme.tagCrown;
   ctx.beginPath();
   ctx.moveTo(254, 86);
   ctx.lineTo(240, 62);
@@ -1198,24 +1294,156 @@ function paintGiftTagCanvas(canvas, profile) {
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#8d6424';
+  ctx.fillStyle = theme.tagMeta;
   ctx.font = `700 22px ${FONT_BODY}`;
   drawTrackedText(ctx, 'PARA', 274, 118, 5);
 
-  ctx.fillStyle = '#2d0c18';
+  ctx.fillStyle = theme.tagTextDark;
   ctx.font = `700 58px ${FONT_DISPLAY}`;
   ctx.fillText(name, 274, 170, 340);
 
-  ctx.strokeStyle = 'rgba(176,120,26,0.72)';
+  ctx.strokeStyle = theme.tagBorderSoft;
   ctx.lineWidth = 2.4;
   ctx.beginPath();
   ctx.moveTo(92, 210);
   ctx.lineTo(456, 210);
   ctx.stroke();
 
-  ctx.fillStyle = '#3c2107';
+  ctx.fillStyle = theme.tagTextDark;
   ctx.font = `700 20px ${FONT_BODY}`;
   ctx.fillText('DE: SS. MM. LOS REYES MAGOS', 274, 240, 392);
+}
+
+function createAmethystTexture() {
+  const size = 512;
+  const c = createCanvas(size, size);
+  const ctx = c.getContext('2d');
+
+  const g = ctx.createLinearGradient(0, 0, size, size);
+  g.addColorStop(0.0, '#2a0c42');
+  g.addColorStop(0.28, '#461a68');
+  g.addColorStop(0.55, '#682a8e');
+  g.addColorStop(0.76, '#431660');
+  g.addColorStop(1.0, '#220936');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.save();
+  ctx.translate(size / 2, size / 2);
+  ctx.rotate(-0.55);
+  const sheen = ctx.createLinearGradient(-210, 0, 210, 0);
+  sheen.addColorStop(0.0, 'rgba(244,194,173,0)');
+  sheen.addColorStop(0.38, 'rgba(220,164,255,0.22)');
+  sheen.addColorStop(0.50, 'rgba(255,226,214,0.34)');
+  sheen.addColorStop(0.65, 'rgba(195,120,255,0.16)');
+  sheen.addColorStop(1.0, 'rgba(244,194,173,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(-260, -size, 520, size * 2);
+  ctx.restore();
+
+  // Subtle pearlescent faceted sheen patches
+  for (let i = 0; i < 18; i++) {
+    const cx = ((i * 127 + 31) % size);
+    const cy = ((i * 179 + 67) % size);
+    const r = 46 + (i % 5) * 18;
+    const rg = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+    rg.addColorStop(0, i % 2 === 0 ? 'rgba(255,214,200,0.16)' : 'rgba(182,110,255,0.18)');
+    rg.addColorStop(1, 'rgba(40,12,64,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, size, size);
+  }
+
+  // Fine starlight dust flecks
+  for (let i = 0; i < 72; i++) {
+    const x = (i * 89 + 23) % size;
+    const y = (i * 149 + 41) % size;
+    const r = 0.7 + (i % 3) * 0.55;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255,224,208,0.52)' : 'rgba(224,185,255,0.38)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TWO_PI);
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = 'rgba(232, 180, 160, 0.42)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(20, 20, size - 40, size - 40);
+  ctx.strokeStyle = 'rgba(224, 178, 255, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(32, 32, size - 64, size - 64);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createGraphiteVaultTexture() {
+  const size = 512;
+  const c = createCanvas(size, size);
+  const ctx = c.getContext('2d');
+
+  const g = ctx.createLinearGradient(0, 0, 0, size);
+  g.addColorStop(0.0, '#141a26');
+  g.addColorStop(0.30, '#222b3d');
+  g.addColorStop(0.55, '#2b354b');
+  g.addColorStop(0.80, '#1b2230');
+  g.addColorStop(1.0, '#10151f');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+
+  // Horizontal brushed titanium grain
+  for (let y = 0; y < size; y += 2) {
+    const shade = (y * 17) % 13;
+    ctx.fillStyle = shade > 6 ? 'rgba(210,226,255,0.045)' : 'rgba(5,8,14,0.08)';
+    ctx.fillRect(0, y, size, 1);
+  }
+
+  // Subtle recessed machined inner plate frame
+  ctx.strokeStyle = 'rgba(217, 168, 78, 0.42)';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(26, 26, size - 52, size - 52);
+  ctx.strokeStyle = 'rgba(130, 158, 198, 0.24)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(42, 42, size - 84, size - 84);
+
+  // Subtle corner vault rivets
+  const rivets = [
+    [60, 60], [size - 60, 60], [60, size - 60], [size - 60, size - 60],
+    [size * 0.5, 60], [size * 0.5, size - 60],
+  ];
+  for (const [rx, ry] of rivets) {
+    ctx.fillStyle = '#0c1018';
+    ctx.beginPath();
+    ctx.arc(rx + 1, ry + 1, 7, 0, TWO_PI);
+    ctx.fill();
+    const rg = ctx.createRadialGradient(rx - 2, ry - 2, 1, rx, ry, 7);
+    rg.addColorStop(0, '#f2ca78');
+    rg.addColorStop(0.65, '#c48f38');
+    rg.addColorStop(1, '#5e4114');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(rx, ry, 6.2, 0, TWO_PI);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createRingGlowTexture() {
+  const size = 128;
+  const c = createCanvas(size, size);
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 18, 64, 64, 62);
+  g.addColorStop(0.0, 'rgba(255,255,255,0)');
+  g.addColorStop(0.45, 'rgba(255,255,255,0.92)');
+  g.addColorStop(0.68, 'rgba(255,244,210,0.48)');
+  g.addColorStop(1.0, 'rgba(255,220,140,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function createMirroredObsidianTexture() {
@@ -2243,18 +2471,31 @@ export function createGift3DEngine(containerEl) {
     return landscapeDist;
   }
 
-  function getBox1CameraGoal() {
-    const dist = getResponsiveDistance(9.6, 8.2);
+  function getBox1CameraGoal(variant = 'g') {
+    let dist;
+    if (variant === 'ga') dist = getResponsiveDistance(9.9, 8.4);
+    else if (variant === 's') dist = getResponsiveDistance(10.8, 8.6);
+    else dist = getResponsiveDistance(9.6, 8.2);
     return {
       camPos: new THREE.Vector3(0, 1.32, dist),
       lookPos: new THREE.Vector3(0, 0.20, 0),
     };
   }
 
-  function getBox2CameraGoal() {
-    const dist = getResponsiveDistance(8.0, 6.9);
+  function getBox2CameraGoal(variant = 'g') {
+    let dist;
+    let camY = 1.28;
+    if (variant === 'ga') {
+      dist = getResponsiveDistance(7.8, 6.8);
+      camY = 1.72; // Slightly higher angle to showcase all 4 constellation gems on the octagonal lid
+    } else if (variant === 's') {
+      dist = getResponsiveDistance(8.3, 7.0);
+      camY = 1.24;
+    } else {
+      dist = getResponsiveDistance(8.0, 6.9);
+    }
     return {
-      camPos: new THREE.Vector3(0, 1.28, dist),
+      camPos: new THREE.Vector3(0, camY, dist),
       lookPos: new THREE.Vector3(0, 0.08, 0),
     };
   }
@@ -2321,19 +2562,20 @@ export function createGift3DEngine(containerEl) {
   }
 
   // =========================================================================
-  // BUILDER 1: Royal Crimson Box 1
+  // BUILDER 1: Bespoke Gift Box 1 ('g' Burgundy Square | 'ga' Emerald Hatbox | 's' Sapphire Gala Rect)
   // =========================================================================
 
-  function buildBox1(profile) {
+  function buildBox1(profile, variant = 'g') {
+    const theme = getVariantTheme(variant);
     const group = new THREE.Group();
-    const paperTex = createRoyalPaperTextures();
+    const paperTex = createRoyalPaperTextures(variant);
     trackTex(paperTex.map);
     trackTex(paperTex.bumpMap);
-    const goldTex = createGoldRibbonTexture();
+    const goldTex = createGoldRibbonTexture(variant);
     trackTex(goldTex);
 
     const tagCanvas = createCanvas(512, 300);
-    paintGiftTagCanvas(tagCanvas, profile);
+    paintGiftTagCanvas(tagCanvas, profile, variant);
     const tagTex = trackTex(new THREE.CanvasTexture(tagCanvas));
     tagTex.colorSpace = THREE.SRGBColorSpace;
     tagTex.anisotropy = 4;
@@ -2342,159 +2584,355 @@ export function createGift3DEngine(containerEl) {
       map: paperTex.map,
       bumpMap: paperTex.bumpMap,
       bumpScale: 0.022,
-      roughness: 0.44,
-      metalness: 0.14,
-      envMapIntensity: 0.85,
+      roughness: variant === 'ga' ? 0.50 : 0.44,
+      metalness: variant === 's' ? 0.22 : 0.14,
+      envMapIntensity: variant === 's' ? 1.05 : 0.85,
     }));
 
     const velvetMat = trackMat(new THREE.MeshStandardMaterial({
-      color: 0x260510,
+      color: theme.velvetColor,
       roughness: 0.92,
       metalness: 0.05,
     }));
 
-    const goldMat = trackMat(new THREE.MeshStandardMaterial({
-      map: goldTex,
-      color: 0xffe49c,
-      roughness: 0.24,
-      metalness: 0.92,
-      envMapIntensity: 1.5,
-    }));
-
     const goldSolidMat = trackMat(new THREE.MeshStandardMaterial({
-      color: 0xf4c861,
-      roughness: 0.22,
+      color: theme.trimColor,
+      roughness: variant === 's' ? 0.16 : 0.22,
       metalness: 0.94,
-      envMapIntensity: 1.55,
+      envMapIntensity: variant === 's' ? 1.85 : 1.55,
     }));
-
-    const boxW = 1.92;
-    const boxH = 1.48;
-    const wallT = 0.14;
-
-    const bodyShape = makeRoundedRectShape(boxW, boxW, 0.14);
-    bodyShape.holes.push(makeRoundedRectHole(boxW - wallT * 2, boxW - wallT * 2, 0.06));
-    const bodyGeo = trackGeo(new THREE.ExtrudeGeometry(bodyShape, {
-      depth: boxH,
-      bevelEnabled: true,
-      bevelThickness: 0.035,
-      bevelSize: 0.03,
-      bevelSegments: 3,
-      curveSegments: 8,
-    }));
-    bodyGeo.rotateX(Math.PI / 2);
-    bodyGeo.translate(0, boxH / 2 - 0.1, 0);
-    const bodyMesh = new THREE.Mesh(bodyGeo, boxMat);
-    group.add(bodyMesh);
-
-    const floorShape = makeRoundedRectShape(boxW - 0.04, boxW - 0.04, 0.1);
-    const floorGeo = trackGeo(new THREE.ExtrudeGeometry(floorShape, {
-      depth: 0.08,
-      bevelEnabled: true,
-      bevelThickness: 0.02,
-      bevelSize: 0.02,
-      bevelSegments: 2,
-    }));
-    floorGeo.rotateX(Math.PI / 2);
-    floorGeo.translate(0, -boxH / 2 - 0.06, 0);
-    group.add(new THREE.Mesh(floorGeo, boxMat));
-
-    const velvetFloor = new THREE.Mesh(
-      trackGeo(new THREE.PlaneGeometry(boxW - wallT * 2.1, boxW - wallT * 2.1)),
-      velvetMat,
-    );
-    velvetFloor.rotation.x = -Math.PI / 2;
-    velvetFloor.position.y = -boxH / 2 + 0.02;
-    group.add(velvetFloor);
-
-    const baseTrimShape = makeRoundedRectShape(boxW + 0.09, boxW + 0.09, 0.15);
-    const baseTrimGeo = trackGeo(new THREE.ExtrudeGeometry(baseTrimShape, {
-      depth: 0.065,
-      bevelEnabled: true,
-      bevelThickness: 0.015,
-      bevelSize: 0.015,
-      bevelSegments: 2,
-    }));
-    baseTrimGeo.rotateX(Math.PI / 2);
-    baseTrimGeo.translate(0, -boxH / 2 - 0.10, 0);
-    group.add(new THREE.Mesh(baseTrimGeo, goldSolidMat));
 
     const seamMat = trackMat(new THREE.MeshBasicMaterial({
-      color: 0xffdd78,
+      color: theme.seamHex,
       transparent: true,
       opacity: 0.0,
     }));
-    const seamGlow = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(boxW - 0.06, 0.06, boxW - 0.06)),
-      seamMat,
-    );
-    seamGlow.position.y = boxH / 2 - 0.09;
-    group.add(seamGlow);
 
-    // Lid
+    let boxH;
+    let lidTopY;
+    let lidBotY;
+    let boxBotY;
+    let lidHalfX;
+    let lidHalfZ;
+    let boxHalfX;
+    let boxHalfZ;
+    let bodyMesh;
+    let lidMesh;
     const lidGroup = new THREE.Group();
-    lidGroup.position.y = boxH / 2 - 0.08;
-    group.add(lidGroup);
 
-    const lidW = boxW + 0.18;
-    const lidH = 0.42;
-    const lidShape = makeRoundedRectShape(lidW, lidW, 0.14);
-    const lidGeo = trackGeo(new THREE.ExtrudeGeometry(lidShape, {
-      depth: lidH,
-      bevelEnabled: true,
-      bevelThickness: 0.04,
-      bevelSize: 0.035,
-      bevelSegments: 3,
-      curveSegments: 8,
-    }));
-    lidGeo.rotateX(Math.PI / 2);
-    lidGeo.translate(0, lidH - 0.08, 0);
-    const lidMesh = new THREE.Mesh(lidGeo, boxMat);
-    lidGroup.add(lidMesh);
+    if (variant === 'ga') {
+      // --- LUXURY CYLINDRICAL HATBOX (Emerald Velvet & Rose Gold) ---
+      const outerR = 1.02;
+      const innerR = 0.89;
+      boxH = 1.44;
+      const lidR = 1.11;
+      const lidH = 0.40;
 
-    const lidTrimShape = makeRoundedRectShape(lidW + 0.08, lidW + 0.08, 0.15);
-    const lidTrimGeo = trackGeo(new THREE.ExtrudeGeometry(lidTrimShape, {
-      depth: 0.055,
-      bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.012,
-      bevelSegments: 2,
-    }));
-    lidTrimGeo.rotateX(Math.PI / 2);
-    lidTrimGeo.translate(0, -0.06, 0);
-    lidGroup.add(new THREE.Mesh(lidTrimGeo, goldSolidMat));
+      const bodyShape = new THREE.Shape();
+      bodyShape.absarc(0, 0, outerR, 0, TWO_PI, false);
+      const hole = new THREE.Path();
+      hole.absarc(0, 0, innerR, 0, TWO_PI, true);
+      bodyShape.holes.push(hole);
+
+      const bodyGeo = trackGeo(new THREE.ExtrudeGeometry(bodyShape, {
+        depth: boxH,
+        bevelEnabled: true,
+        bevelThickness: 0.032,
+        bevelSize: 0.025,
+        bevelSegments: 3,
+        curveSegments: 52,
+      }));
+      bodyGeo.rotateX(Math.PI / 2);
+      bodyGeo.translate(0, boxH / 2 - 0.10, 0);
+      bodyMesh = new THREE.Mesh(bodyGeo, boxMat);
+      group.add(bodyMesh);
+
+      const floorMesh = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(outerR - 0.01, outerR - 0.01, 0.08, 48)),
+        boxMat,
+      );
+      floorMesh.position.y = -boxH / 2 - 0.06;
+      group.add(floorMesh);
+
+      const velvetFloor = new THREE.Mesh(
+        trackGeo(new THREE.CircleGeometry(innerR - 0.01, 48)),
+        velvetMat,
+      );
+      velvetFloor.rotation.x = -Math.PI / 2;
+      velvetFloor.position.y = -boxH / 2 + 0.02;
+      group.add(velvetFloor);
+
+      // Rose-gold base trim ring
+      const baseTrim = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(outerR + 0.055, outerR + 0.055, 0.07, 52)),
+        goldSolidMat,
+      );
+      baseTrim.position.y = -boxH / 2 - 0.115;
+      group.add(baseTrim);
+
+      const seamGlow = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(outerR - 0.03, outerR - 0.03, 0.06, 40)),
+        seamMat,
+      );
+      seamGlow.position.y = boxH / 2 - 0.09;
+      group.add(seamGlow);
+
+      // Circular overhanging lid
+      lidGroup.position.y = boxH / 2 - 0.08;
+      group.add(lidGroup);
+
+      const lidShape = new THREE.Shape();
+      lidShape.absarc(0, 0, lidR, 0, TWO_PI, false);
+      const lidGeo = trackGeo(new THREE.ExtrudeGeometry(lidShape, {
+        depth: lidH,
+        bevelEnabled: true,
+        bevelThickness: 0.04,
+        bevelSize: 0.03,
+        bevelSegments: 3,
+        curveSegments: 52,
+      }));
+      lidGeo.rotateX(Math.PI / 2);
+      lidGeo.translate(0, lidH - 0.08, 0);
+      lidMesh = new THREE.Mesh(lidGeo, boxMat);
+      lidGroup.add(lidMesh);
+
+      // Rose-gold trim ring around lid bottom
+      const lidTrim = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(lidR + 0.062, lidR + 0.062, 0.068, 52)),
+        goldSolidMat,
+      );
+      lidTrim.position.y = -0.085;
+      lidGroup.add(lidTrim);
+
+      lidTopY = boxH / 2 - 0.08 + lidH - 0.08 + 0.062; // ~1.022
+      lidHalfX = lidHalfZ = lidR + 0.094;              // ~1.204 (strictly outside lidTrim 1.172)
+      boxHalfX = boxHalfZ = outerR + 0.085;            // ~1.105 (strictly outside baseTrim 1.075)
+      lidBotY = boxH / 2 - 0.08 - 0.140;               // ~0.500 (below lidTrim bottom 0.521)
+      boxBotY = -boxH / 2 - 0.075;                     // ~-0.795 (above baseTrim!)
+    } else if (variant === 's') {
+      // --- ELONGATED RECTANGULAR GALA BOX (Midnight Sapphire & Mirror Silver) ---
+      const boxW = 2.34;
+      const boxD = 1.56;
+      boxH = 1.32;
+      const wallT = 0.13;
+
+      const bodyShape = makeRoundedRectShape(boxW, boxD, 0.13);
+      bodyShape.holes.push(makeRoundedRectHole(boxW - wallT * 2, boxD - wallT * 2, 0.06));
+      const bodyGeo = trackGeo(new THREE.ExtrudeGeometry(bodyShape, {
+        depth: boxH,
+        bevelEnabled: true,
+        bevelThickness: 0.032,
+        bevelSize: 0.028,
+        bevelSegments: 3,
+        curveSegments: 8,
+      }));
+      bodyGeo.rotateX(Math.PI / 2);
+      bodyGeo.translate(0, boxH / 2 - 0.10, 0);
+      bodyMesh = new THREE.Mesh(bodyGeo, boxMat);
+      group.add(bodyMesh);
+
+      const floorShape = makeRoundedRectShape(boxW - 0.04, boxD - 0.04, 0.10);
+      const floorGeo = trackGeo(new THREE.ExtrudeGeometry(floorShape, {
+        depth: 0.08,
+        bevelEnabled: true,
+        bevelThickness: 0.02,
+        bevelSize: 0.02,
+        bevelSegments: 2,
+      }));
+      floorGeo.rotateX(Math.PI / 2);
+      floorGeo.translate(0, -boxH / 2 - 0.06, 0);
+      group.add(new THREE.Mesh(floorGeo, boxMat));
+
+      const velvetFloor = new THREE.Mesh(
+        trackGeo(new THREE.PlaneGeometry(boxW - wallT * 2.1, boxD - wallT * 2.1)),
+        velvetMat,
+      );
+      velvetFloor.rotation.x = -Math.PI / 2;
+      velvetFloor.position.y = -boxH / 2 + 0.02;
+      group.add(velvetFloor);
+
+      const baseTrimShape = makeRoundedRectShape(boxW + 0.09, boxD + 0.09, 0.14);
+      const baseTrimGeo = trackGeo(new THREE.ExtrudeGeometry(baseTrimShape, {
+        depth: 0.065,
+        bevelEnabled: true,
+        bevelThickness: 0.015,
+        bevelSize: 0.015,
+        bevelSegments: 2,
+      }));
+      baseTrimGeo.rotateX(Math.PI / 2);
+      baseTrimGeo.translate(0, -boxH / 2 - 0.10, 0);
+      group.add(new THREE.Mesh(baseTrimGeo, goldSolidMat));
+
+      const seamGlow = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(boxW - 0.06, 0.06, boxD - 0.06)),
+        seamMat,
+      );
+      seamGlow.position.y = boxH / 2 - 0.09;
+      group.add(seamGlow);
+
+      // Overhanging rectangular lid (2.52 x 1.74 x 0.38)
+      lidGroup.position.y = boxH / 2 - 0.08;
+      group.add(lidGroup);
+
+      const lidW = 2.52;
+      const lidD = 1.74;
+      const lidH = 0.38;
+      const lidShape = makeRoundedRectShape(lidW, lidD, 0.13);
+      const lidGeo = trackGeo(new THREE.ExtrudeGeometry(lidShape, {
+        depth: lidH,
+        bevelEnabled: true,
+        bevelThickness: 0.038,
+        bevelSize: 0.032,
+        bevelSegments: 3,
+        curveSegments: 8,
+      }));
+      lidGeo.rotateX(Math.PI / 2);
+      lidGeo.translate(0, lidH - 0.08, 0);
+      lidMesh = new THREE.Mesh(lidGeo, boxMat);
+      lidGroup.add(lidMesh);
+
+      const lidTrimShape = makeRoundedRectShape(lidW + 0.08, lidD + 0.08, 0.14);
+      const lidTrimGeo = trackGeo(new THREE.ExtrudeGeometry(lidTrimShape, {
+        depth: 0.055,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.012,
+        bevelSegments: 2,
+      }));
+      lidTrimGeo.rotateX(Math.PI / 2);
+      lidTrimGeo.translate(0, -0.06, 0);
+      lidGroup.add(new THREE.Mesh(lidTrimGeo, goldSolidMat));
+
+      lidTopY = boxH / 2 - 0.08 + lidH - 0.08 + 0.062; // ~0.942
+      lidHalfX = (lidW + 0.08) / 2 + 0.042;            // ~1.342 (strictly outside lidTrim X 1.312)
+      lidHalfZ = (lidD + 0.08) / 2 + 0.042;            // ~0.952 (strictly outside lidTrim Z 0.922)
+      boxHalfX = (boxW + 0.09) / 2 + 0.042;            // ~1.257 (strictly outside baseTrim X 1.23)
+      boxHalfZ = (boxD + 0.09) / 2 + 0.042;            // ~0.867 (strictly outside baseTrim Z 0.84)
+      lidBotY = boxH / 2 - 0.08 - 0.145;               // ~0.435 (below lidTrim bottom 0.453)
+      boxBotY = -boxH / 2 - 0.06;                      // ~-0.720 (above baseTrim!)
+    } else {
+      // --- PROVEN ROYAL BURGUNDY SQUARE GIFT BOX ('g') ---
+      const boxW = 1.92;
+      boxH = 1.48;
+      const wallT = 0.14;
+
+      const bodyShape = makeRoundedRectShape(boxW, boxW, 0.14);
+      bodyShape.holes.push(makeRoundedRectHole(boxW - wallT * 2, boxW - wallT * 2, 0.06));
+      const bodyGeo = trackGeo(new THREE.ExtrudeGeometry(bodyShape, {
+        depth: boxH,
+        bevelEnabled: true,
+        bevelThickness: 0.035,
+        bevelSize: 0.03,
+        bevelSegments: 3,
+        curveSegments: 8,
+      }));
+      bodyGeo.rotateX(Math.PI / 2);
+      bodyGeo.translate(0, boxH / 2 - 0.1, 0);
+      bodyMesh = new THREE.Mesh(bodyGeo, boxMat);
+      group.add(bodyMesh);
+
+      const floorShape = makeRoundedRectShape(boxW - 0.04, boxW - 0.04, 0.1);
+      const floorGeo = trackGeo(new THREE.ExtrudeGeometry(floorShape, {
+        depth: 0.08,
+        bevelEnabled: true,
+        bevelThickness: 0.02,
+        bevelSize: 0.02,
+        bevelSegments: 2,
+      }));
+      floorGeo.rotateX(Math.PI / 2);
+      floorGeo.translate(0, -boxH / 2 - 0.06, 0);
+      group.add(new THREE.Mesh(floorGeo, boxMat));
+
+      const velvetFloor = new THREE.Mesh(
+        trackGeo(new THREE.PlaneGeometry(boxW - wallT * 2.1, boxW - wallT * 2.1)),
+        velvetMat,
+      );
+      velvetFloor.rotation.x = -Math.PI / 2;
+      velvetFloor.position.y = -boxH / 2 + 0.02;
+      group.add(velvetFloor);
+
+      const baseTrimShape = makeRoundedRectShape(boxW + 0.09, boxW + 0.09, 0.15);
+      const baseTrimGeo = trackGeo(new THREE.ExtrudeGeometry(baseTrimShape, {
+        depth: 0.065,
+        bevelEnabled: true,
+        bevelThickness: 0.015,
+        bevelSize: 0.015,
+        bevelSegments: 2,
+      }));
+      baseTrimGeo.rotateX(Math.PI / 2);
+      baseTrimGeo.translate(0, -boxH / 2 - 0.10, 0);
+      group.add(new THREE.Mesh(baseTrimGeo, goldSolidMat));
+
+      const seamGlow = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(boxW - 0.06, 0.06, boxW - 0.06)),
+        seamMat,
+      );
+      seamGlow.position.y = boxH / 2 - 0.09;
+      group.add(seamGlow);
+
+      lidGroup.position.y = boxH / 2 - 0.08;
+      group.add(lidGroup);
+
+      const lidW = boxW + 0.18;
+      const lidH = 0.42;
+      const lidShape = makeRoundedRectShape(lidW, lidW, 0.14);
+      const lidGeo = trackGeo(new THREE.ExtrudeGeometry(lidShape, {
+        depth: lidH,
+        bevelEnabled: true,
+        bevelThickness: 0.04,
+        bevelSize: 0.035,
+        bevelSegments: 3,
+        curveSegments: 8,
+      }));
+      lidGeo.rotateX(Math.PI / 2);
+      lidGeo.translate(0, lidH - 0.08, 0);
+      lidMesh = new THREE.Mesh(lidGeo, boxMat);
+      lidGroup.add(lidMesh);
+
+      const lidTrimShape = makeRoundedRectShape(lidW + 0.08, lidW + 0.08, 0.15);
+      const lidTrimGeo = trackGeo(new THREE.ExtrudeGeometry(lidTrimShape, {
+        depth: 0.055,
+        bevelEnabled: true,
+        bevelThickness: 0.012,
+        bevelSize: 0.012,
+        bevelSegments: 2,
+      }));
+      lidTrimGeo.rotateX(Math.PI / 2);
+      lidTrimGeo.translate(0, -0.06, 0);
+      lidGroup.add(new THREE.Mesh(lidTrimGeo, goldSolidMat));
+
+      lidTopY = boxH / 2 - 0.08 + lidH - 0.08 + 0.062; // ~1.062
+      lidHalfX = lidHalfZ = (lidW + 0.08) / 2 + 0.032; // ~1.122
+      boxHalfX = boxHalfZ = (boxW + 0.09) / 2 + 0.032; // ~1.037
+      lidBotY = boxH / 2 - 0.08 - 0.145;               // ~0.515
+      boxBotY = -boxH / 2 - 0.065;                     // ~-0.805
+    }
 
     // Dynamic Segmented Silk Ribbon & Sculpted Bow (genuinely unties on Tap 1!)
     const ribbonGroup = new THREE.Group();
     group.add(ribbonGroup);
 
-    // Cloned silk material so opacity fade only affects the ribbon during untying
     const silkMat = trackMat(new THREE.MeshStandardMaterial({
       map: goldTex,
-      color: 0xffe6a3,
-      roughness: 0.25,
-      metalness: 0.88,
-      envMapIntensity: 1.55,
+      color: theme.ribbonTint,
+      roughness: variant === 's' ? 0.18 : 0.25,
+      metalness: variant === 's' ? 0.92 : 0.88,
+      envMapIntensity: variant === 's' ? 1.8 : 1.55,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 1,
     }));
 
     const silkKnotMat = trackMat(new THREE.MeshStandardMaterial({
-      color: 0xf6cc68,
-      roughness: 0.22,
-      metalness: 0.92,
-      envMapIntensity: 1.6,
+      color: theme.knotColor,
+      roughness: variant === 's' ? 0.16 : 0.22,
+      metalness: 0.93,
+      envMapIntensity: variant === 's' ? 1.85 : 1.6,
       transparent: true,
       opacity: 1,
     }));
 
     const rWidth = 0.28;
-    const lidTopY = boxH / 2 - 0.08 + lidH - 0.08 + 0.062; // ~1.062 (clears lid bevel top 1.04 cleanly!)
-    const lidHalf = (lidW + 0.08) / 2 + 0.032;             // ~1.122 (clears lidTrim outer edge 1.102 cleanly!)
-    const boxHalf = (boxW + 0.09) / 2 + 0.032;             // ~1.037 (clears body 0.99 & baseTrim 1.02 cleanly!)
-    const lidBotY = boxH / 2 - 0.08 - 0.145;               // ~0.515 (clears lidTrim bottom 0.533 cleanly!)
-    const boxBotY = -boxH / 2 - 0.065;                     // ~-0.805 (stops cleanly above baseTrim!)
 
     // Helper: builds a high-segment flat silk strip following an exact polyline with outward-safe
     // micro-bevels, storing exact centerline points & arc lengths for realistic banana-peel unwrapping!
@@ -2570,15 +3008,18 @@ export function createGift3DEngine(containerEl) {
     const wrapStrips = wrapConfigs.map((cfg, idx) => {
       const d = cfg.out;
       const yOffset = idx < 2 ? 0.014 : 0.004; // prevent z-fighting right at knot crossing
+      const isX = Math.abs(d.x) > 0.5;
+      const lHalf = isX ? lidHalfX : lidHalfZ;
+      const bHalf = isX ? boxHalfX : boxHalfZ;
       const pts = [
         new THREE.Vector3(d.x * 0.01, lidTopY + yOffset, d.z * 0.01),
-        new THREE.Vector3(d.x * (lidHalf - 0.025), lidTopY + yOffset, d.z * (lidHalf - 0.025)),
-        new THREE.Vector3(d.x * lidHalf, lidTopY + yOffset - 0.025, d.z * lidHalf),
-        new THREE.Vector3(d.x * lidHalf, lidBotY + 0.02, d.z * lidHalf),
-        new THREE.Vector3(d.x * (lidHalf - 0.02), lidBotY, d.z * (lidHalf - 0.02)),
-        new THREE.Vector3(d.x * (boxHalf + 0.016), lidBotY, d.z * (boxHalf + 0.016)),
-        new THREE.Vector3(d.x * boxHalf, lidBotY - 0.02, d.z * boxHalf),
-        new THREE.Vector3(d.x * boxHalf, boxBotY, d.z * boxHalf),
+        new THREE.Vector3(d.x * (lHalf - 0.025), lidTopY + yOffset, d.z * (lHalf - 0.025)),
+        new THREE.Vector3(d.x * lHalf, lidTopY + yOffset - 0.025, d.z * lHalf),
+        new THREE.Vector3(d.x * lHalf, lidBotY + 0.02, d.z * lHalf),
+        new THREE.Vector3(d.x * (lHalf - 0.02), lidBotY, d.z * (lHalf - 0.02)),
+        new THREE.Vector3(d.x * (bHalf + 0.016), lidBotY, d.z * (bHalf + 0.016)),
+        new THREE.Vector3(d.x * bHalf, lidBotY - 0.02, d.z * bHalf),
+        new THREE.Vector3(d.x * bHalf, boxBotY, d.z * bHalf),
       ];
       return makeAnimatedSilkStrip(pts, rWidth, 44, cfg.out, cfg.side, silkMat);
     });
@@ -2586,12 +3027,12 @@ export function createGift3DEngine(containerEl) {
     // High-gloss metallic foil material for the multi-loop gift bow (star/pom-pom bow)
     const foilBowMat = trackMat(new THREE.MeshPhysicalMaterial({
       map: goldTex,
-      color: 0xffdf78,
-      roughness: 0.14,
-      metalness: 0.86,
+      color: theme.bowTint,
+      roughness: variant === 's' ? 0.11 : 0.14,
+      metalness: variant === 's' ? 0.90 : 0.86,
       clearcoat: 1.0,
       clearcoatRoughness: 0.08,
-      envMapIntensity: 1.85,
+      envMapIntensity: variant === 's' ? 2.05 : 1.85,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 1,
@@ -2713,13 +3154,17 @@ export function createGift3DEngine(containerEl) {
     // 2 Wide Flat Metallic Ribbon Tails fanning out in a V like the reference bow (strictly OUTSIDE lid!)
     const ribbonTails = [-1, 1].map((sign) => {
       const xSpread = sign > 0 ? 0.34 : 0.48; // Keep right tail clear of the front-right gift tag!
+      const tailXEdge = sign * (xSpread * 0.96);
+      const rimZ = variant === 'ga'
+        ? Math.sqrt(Math.max(0.25, lidHalfZ * lidHalfZ - tailXEdge * tailXEdge))
+        : lidHalfZ;
       const tailPoints = [
         new THREE.Vector3(sign * 0.05, 0.014, 0.10),
-        new THREE.Vector3(sign * (xSpread * 0.50), 0.014, 0.56),
-        new THREE.Vector3(sign * (xSpread * 0.88), 0.014, 1.04),
-        new THREE.Vector3(sign * (xSpread * 0.96), 0.010, 1.135),
-        new THREE.Vector3(sign * (xSpread * 1.00), -0.025, 1.162),
-        new THREE.Vector3(sign * (xSpread * 1.06), -0.34, 1.174),
+        new THREE.Vector3(sign * (xSpread * 0.50), 0.014, rimZ * 0.49),
+        new THREE.Vector3(sign * (xSpread * 0.88), 0.014, rimZ * 0.91),
+        new THREE.Vector3(tailXEdge, 0.010, rimZ + 0.012),
+        new THREE.Vector3(sign * (xSpread * 1.00), -0.025, rimZ + 0.040),
+        new THREE.Vector3(sign * (xSpread * 1.06), -0.34, rimZ + 0.052),
       ];
       const segs = 24;
       const cumLen = [0];
@@ -2777,15 +3222,19 @@ export function createGift3DEngine(containerEl) {
       };
     });
 
-    // Hanging Gift Tag — PHYSICALLY connected by a continuous golden cord from the bow center
-    // over the front-right lid edge straight into a 3D brass ring seated EXACTLY in the tag's eyelet!
-    const tagAnchorPt = new THREE.Vector3(0.64, -0.22, 1.185);
+    // Hanging Gift Tag — PHYSICALLY connected by a continuous metallic cord from the bow center
+    // over the front-right lid edge straight into a 3D ring seated EXACTLY in the tag's eyelet!
+    const tagCordX = variant === 's' ? 0.68 : 0.64;
+    const tagRimZ = variant === 'ga'
+      ? Math.sqrt(Math.max(0.25, lidHalfZ * lidHalfZ - tagCordX * tagCordX))
+      : lidHalfZ;
+    const tagAnchorPt = new THREE.Vector3(tagCordX, -0.22, tagRimZ + 0.062);
     const cordCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.04, 0.05, 0.02),
-      new THREE.Vector3(0.32, 0.042, 0.54),
-      new THREE.Vector3(0.58, 0.032, 1.09),
-      new THREE.Vector3(0.62, -0.01, 1.165),
-      new THREE.Vector3(0.635, -0.11, 1.182),
+      new THREE.Vector3(tagCordX * 0.50, 0.042, tagRimZ * 0.48),
+      new THREE.Vector3(tagCordX * 0.91, 0.032, tagRimZ * 0.97),
+      new THREE.Vector3(tagCordX * 0.97, -0.01, tagRimZ + 0.042),
+      new THREE.Vector3(tagCordX * 0.99, -0.11, tagRimZ + 0.059),
       tagAnchorPt.clone(),
     ], false, 'centripetal', 0.15);
     const tagCordMesh = new THREE.Mesh(
@@ -2799,7 +3248,7 @@ export function createGift3DEngine(containerEl) {
     tagPivot.position.copy(tagAnchorPt);
     bowGroup.add(tagPivot);
 
-    // 3D brass ring linking the cord endpoint to the tag eyelet hole
+    // 3D brass/rose-gold/silver ring linking the cord endpoint to the tag eyelet hole
     const eyeletRing = new THREE.Mesh(
       trackGeo(new THREE.TorusGeometry(0.036, 0.010, 10, 22)),
       silkKnotMat,
@@ -2815,9 +3264,9 @@ export function createGift3DEngine(containerEl) {
       opacity: 1,
     }));
     const tagMatEdge = trackMat(new THREE.MeshStandardMaterial({
-      color: 0xc99330,
+      color: theme.tagEdgeHex,
       roughness: 0.35,
-      metalness: 0.75,
+      metalness: 0.78,
       transparent: true,
       opacity: 1,
     }));
@@ -2835,13 +3284,14 @@ export function createGift3DEngine(containerEl) {
     tagPivot.add(tagMesh);
 
     const hitSphere = new THREE.Mesh(
-      trackGeo(new THREE.SphereGeometry(1.75, 12, 12)),
+      trackGeo(new THREE.SphereGeometry(variant === 's' ? 1.92 : 1.75, 12, 12)),
       trackMat(new THREE.MeshBasicMaterial({ visible: false })),
     );
     group.add(hitSphere);
 
     return {
       group,
+      variant,
       boxH,
       lidTopY,
       lidGroup,
@@ -2860,7 +3310,7 @@ export function createGift3DEngine(containerEl) {
       seamMat,
       hitTargets: [hitSphere, bodyMesh, lidMesh, tagMesh],
       repaintFonts: () => {
-        paintGiftTagCanvas(tagCanvas, profile);
+        paintGiftTagCanvas(tagCanvas, profile, variant);
         tagTex.needsUpdate = true;
       },
     };
@@ -3230,7 +3680,622 @@ export function createGift3DEngine(containerEl) {
       });
     }
 
-    return { group, facePivots, seals, hitTargets };
+    return { variant: 'tapes', group, facePivots, seals, hitTargets };
+  }
+
+  // =========================================================================
+  // BUILDER 2B: Octagonal Amethyst Jewel Box ('ga') — 4-Gem Star Constellation
+  // =========================================================================
+
+  function buildBox2Octagon() {
+    const group = new THREE.Group();
+
+    const amethystTex = trackTex(createAmethystTexture());
+    const ringGlowTex = trackTex(createRingGlowTexture());
+
+    const amethystMat = trackMat(new THREE.MeshStandardMaterial({
+      map: amethystTex,
+      color: 0xe6c8ff,
+      roughness: 0.16,
+      metalness: 0.80,
+      envMapIntensity: 1.75,
+      side: THREE.DoubleSide,
+    }));
+
+    const roseGoldMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0xe8b4a0,
+      roughness: 0.20,
+      metalness: 0.94,
+      envMapIntensity: 1.65,
+    }));
+
+    const SIDES = 8;
+    const R = 0.92;
+    const H = 1.25;
+    const HALF_H = H / 2;
+    const apothem = R * Math.cos(Math.PI / SIDES); // ~0.850
+    const faceW = 2 * R * Math.sin(Math.PI / SIDES); // ~0.704
+    const wallT = 0.056;
+
+    // Bottom octagonal base + rose-gold rim ring
+    const baseShape = new THREE.Shape();
+    for (let i = 0; i < SIDES; i++) {
+      const a = (i / SIDES) * TWO_PI + Math.PI / SIDES;
+      const x = Math.cos(a) * (R + 0.02);
+      const y = Math.sin(a) * (R + 0.02);
+      if (i === 0) baseShape.moveTo(x, y);
+      else baseShape.lineTo(x, y);
+    }
+    baseShape.closePath();
+
+    const baseGeo = trackGeo(new THREE.ExtrudeGeometry(baseShape, {
+      depth: 0.065,
+      bevelEnabled: true,
+      bevelThickness: 0.016,
+      bevelSize: 0.016,
+      bevelSegments: 2,
+    }));
+    baseGeo.rotateX(Math.PI / 2);
+    baseGeo.translate(0, -HALF_H + 0.02, 0);
+    group.add(new THREE.Mesh(baseGeo, amethystMat));
+
+    const baseTrimGeo = trackGeo(new THREE.CylinderGeometry(R + 0.055, R + 0.055, 0.055, SIDES));
+    const baseTrim = new THREE.Mesh(baseTrimGeo, roseGoldMat);
+    baseTrim.rotation.y = Math.PI / SIDES;
+    baseTrim.position.y = -HALF_H - 0.032;
+    group.add(baseTrim);
+
+    // 8 Hinged Side Panels blooming outward like an 8-petal lotus!
+    const panelGeo = trackGeo(new THREE.BoxGeometry(faceW - 0.026, H - 0.04, wallT));
+    const hTrimGeo = trackGeo(new THREE.BoxGeometry(faceW + 0.012, 0.048, wallT + 0.03));
+    const sidePivots = [];
+    for (let i = 0; i < SIDES; i++) {
+      const theta = (i / SIDES) * TWO_PI; // flat faces centered at N/E/S/W & diagonals
+      const wrapper = new THREE.Group();
+      wrapper.rotation.y = theta;
+      group.add(wrapper);
+
+      const pivot = new THREE.Group();
+      pivot.position.set(0, -HALF_H, apothem);
+      wrapper.add(pivot);
+
+      const panel = new THREE.Mesh(panelGeo, amethystMat);
+      panel.position.set(0, HALF_H, 0);
+      pivot.add(panel);
+
+      const topTrim = new THREE.Mesh(hTrimGeo, roseGoldMat);
+      topTrim.position.set(0, H - 0.02, 0);
+      pivot.add(topTrim);
+
+      const botTrim = new THREE.Mesh(hTrimGeo, roseGoldMat);
+      botTrim.position.set(0, 0.02, 0);
+      pivot.add(botTrim);
+
+      sidePivots.push(pivot);
+    }
+
+    // 8 Sculpted Rose-Gold Corner Pillars
+    const pillarGeo = trackGeo(new THREE.CylinderGeometry(0.040, 0.040, H + 0.04, 10));
+    const capGeo = trackGeo(new THREE.SphereGeometry(0.056, 10, 10));
+    const cornerPillars = [];
+    for (let i = 0; i < SIDES; i++) {
+      const a = (i / SIDES) * TWO_PI + Math.PI / SIDES;
+      const pGroup = new THREE.Group();
+      pGroup.position.set(Math.cos(a) * R, 0, Math.sin(a) * R);
+      pGroup.add(new THREE.Mesh(pillarGeo, roseGoldMat));
+      const topCap = new THREE.Mesh(capGeo, roseGoldMat);
+      topCap.position.y = HALF_H + 0.02;
+      pGroup.add(topCap);
+      const botCap = new THREE.Mesh(capGeo, roseGoldMat);
+      botCap.position.y = -HALF_H - 0.01;
+      pGroup.add(botCap);
+      group.add(pGroup);
+      cornerPillars.push({ group: pGroup, angle: a });
+    }
+
+    // Octagonal Lid Group (lifts & spins open once all 4 constellation gems are lit!)
+    const lidGroup = new THREE.Group();
+    lidGroup.position.y = HALF_H + 0.02;
+    group.add(lidGroup);
+
+    const lidShape = new THREE.Shape();
+    for (let i = 0; i < SIDES; i++) {
+      const a = (i / SIDES) * TWO_PI + Math.PI / SIDES;
+      const x = Math.cos(a) * (R + 0.045);
+      const y = Math.sin(a) * (R + 0.045);
+      if (i === 0) lidShape.moveTo(x, y);
+      else lidShape.lineTo(x, y);
+    }
+    lidShape.closePath();
+
+    const lidGeo = trackGeo(new THREE.ExtrudeGeometry(lidShape, {
+      depth: 0.075,
+      bevelEnabled: true,
+      bevelThickness: 0.022,
+      bevelSize: 0.022,
+      bevelSegments: 2,
+    }));
+    lidGeo.rotateX(Math.PI / 2);
+    lidGeo.translate(0, 0.075, 0);
+    lidGroup.add(new THREE.Mesh(lidGeo, amethystMat));
+
+    const lidRimGeo = trackGeo(new THREE.CylinderGeometry(R + 0.082, R + 0.082, 0.045, SIDES));
+    const lidRim = new THREE.Mesh(lidRimGeo, roseGoldMat);
+    lidRim.rotation.y = Math.PI / SIDES;
+    lidRim.position.y = 0.02;
+    lidGroup.add(lidRim);
+
+    const lidTopSurfaceY = 0.098;
+
+    // Subtle inscribed rose-gold compass ring on the lid
+    const compassRing = new THREE.Mesh(
+      trackGeo(new THREE.RingGeometry(0.51, 0.54, 40)),
+      trackMat(new THREE.MeshBasicMaterial({
+        color: 0xf4c2ad,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+      })),
+    );
+    compassRing.rotation.x = -Math.PI / 2;
+    compassRing.position.y = lidTopSurfaceY + 0.004;
+    lidGroup.add(compassRing);
+
+    // Central Rose-Gold 8-Point Star Medallion
+    const medallionGroup = new THREE.Group();
+    medallionGroup.position.set(0, lidTopSurfaceY + 0.018, 0);
+    lidGroup.add(medallionGroup);
+
+    const medBezel = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.20, 0.028, 12, 32)),
+      roseGoldMat,
+    );
+    medBezel.rotation.x = Math.PI / 2;
+    medallionGroup.add(medBezel);
+
+    const medDisc = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.18, 0.19, 0.036, 24)),
+      trackMat(new THREE.MeshStandardMaterial({
+        color: 0x3b1558,
+        roughness: 0.18,
+        metalness: 0.85,
+      })),
+    );
+    medallionGroup.add(medDisc);
+
+    // Raised 8-point star spikes inside medallion
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TWO_PI;
+      const rr = i % 2 === 0 ? 0.175 : 0.062;
+      const sx = Math.cos(a) * rr;
+      const sy = Math.sin(a) * rr;
+      if (i === 0) starShape.moveTo(sx, sy);
+      else starShape.lineTo(sx, sy);
+    }
+    starShape.closePath();
+    const starGeo = trackGeo(new THREE.ExtrudeGeometry(starShape, {
+      depth: 0.026,
+      bevelEnabled: true,
+      bevelThickness: 0.008,
+      bevelSize: 0.006,
+      bevelSegments: 2,
+    }));
+    starGeo.rotateX(Math.PI / 2);
+    starGeo.translate(0, 0.038, 0);
+    const medStarMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0xffdfd0,
+      emissive: new THREE.Color(0xffb88c),
+      emissiveIntensity: 0.16,
+      roughness: 0.14,
+      metalness: 0.94,
+    }));
+    medallionGroup.add(new THREE.Mesh(starGeo, medStarMat));
+
+    // 4 Faceted Constellation Gems at N, E, S, W around the central star medallion
+    const gemDist = 0.56;
+    const gemSpecs = [
+      { id: 0, x: 0, z: gemDist },  // S (front-facing, closest to viewer!)
+      { id: 1, x: gemDist, z: 0 },  // E
+      { id: 2, x: 0, z: -gemDist }, // N
+      { id: 3, x: -gemDist, z: 0 }, // W
+    ];
+
+    const gemGeo = trackGeo(new THREE.OctahedronGeometry(0.118, 0));
+    const bezelTorusGeo = trackGeo(new THREE.TorusGeometry(0.125, 0.020, 10, 24));
+    const bezelCupGeo = trackGeo(new THREE.CylinderGeometry(0.115, 0.138, 0.05, 8));
+    const haloGeo = trackGeo(new THREE.PlaneGeometry(0.56, 0.56));
+    haloGeo.rotateX(-Math.PI / 2);
+    const hitGeo = trackGeo(new THREE.SphereGeometry(0.32, 10, 10));
+    const hitMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
+
+    const gems = [];
+    const hitTargets = [];
+
+    for (const spec of gemSpecs) {
+      const holder = new THREE.Group();
+      holder.position.set(spec.x, lidTopSurfaceY + 0.012, spec.z);
+      lidGroup.add(holder);
+
+      const cup = new THREE.Mesh(bezelCupGeo, roseGoldMat);
+      cup.position.y = 0.02;
+      holder.add(cup);
+
+      const torus = new THREE.Mesh(bezelTorusGeo, roseGoldMat);
+      torus.rotation.x = Math.PI / 2;
+      torus.position.y = 0.045;
+      holder.add(torus);
+
+      const gemMat = trackMat(new THREE.MeshPhysicalMaterial({
+        color: 0x62268e,
+        emissive: new THREE.Color(0x9a48d8),
+        emissiveIntensity: 0.08,
+        roughness: 0.08,
+        metalness: 0.32,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        envMapIntensity: 2.1,
+      }));
+      const gemMesh = new THREE.Mesh(gemGeo, gemMat);
+      gemMesh.scale.set(0.95, 1.32, 0.95);
+      gemMesh.position.y = 0.135;
+      holder.add(gemMesh);
+
+      const haloMat = trackMat(new THREE.MeshBasicMaterial({
+        map: ringGlowTex,
+        color: 0xffd2b8,
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }));
+      const halo = new THREE.Mesh(haloGeo, haloMat);
+      halo.position.y = 0.016;
+      holder.add(halo);
+
+      // Glowing golden constellation beam connecting gem -> central medallion
+      const beamLen = gemDist - 0.18;
+      const beamMat = trackMat(new THREE.MeshBasicMaterial({
+        color: 0xffe4b8,
+        transparent: true,
+        opacity: 0.0,
+      }));
+      const beam = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.036, 0.016, beamLen)),
+        beamMat,
+      );
+      const angToCenter = Math.atan2(-spec.x, -spec.z);
+      beam.position.set(spec.x * 0.50, lidTopSurfaceY + 0.012, spec.z * 0.50);
+      beam.rotation.y = angToCenter;
+      lidGroup.add(beam);
+
+      const hit = new THREE.Mesh(hitGeo, hitMat);
+      hit.position.y = 0.12;
+      hit.userData.gemIndex = spec.id;
+      holder.add(hit);
+      hitTargets.push(hit);
+
+      gems.push({
+        id: spec.id,
+        holder,
+        gemMesh,
+        gemMat,
+        halo,
+        haloMat,
+        beam,
+        beamMat,
+        hit,
+        lit: false,
+        wrongShakeT: 0,
+        litT: 0,
+      });
+    }
+
+    return {
+      variant: 'constellation',
+      group,
+      lidGroup,
+      medallionGroup,
+      medStarMat,
+      sidePivots,
+      cornerPillars,
+      gems,
+      hitTargets,
+      activeGemIndex: 0,
+    };
+  }
+
+  // =========================================================================
+  // BUILDER 2C: Hexagonal Graphite Vault ('s') — 3 Mechanical Rotating Locks
+  // =========================================================================
+
+  function buildBox2HexVault() {
+    const group = new THREE.Group();
+
+    const graphiteTex = trackTex(createGraphiteVaultTexture());
+    const ringGlowTex = trackTex(createRingGlowTexture());
+
+    const graphiteMat = trackMat(new THREE.MeshStandardMaterial({
+      map: graphiteTex,
+      color: 0xc8d4e8,
+      roughness: 0.28,
+      metalness: 0.88,
+      envMapIntensity: 1.55,
+      side: THREE.DoubleSide,
+    }));
+
+    const bronzeMat = trackMat(new THREE.MeshStandardMaterial({
+      color: 0xd9a84e,
+      roughness: 0.24,
+      metalness: 0.94,
+      envMapIntensity: 1.65,
+    }));
+
+    const SIDES = 6;
+    const R = 0.94;
+    const H = 1.36;
+    const HALF_H = H / 2;
+    const apothem = R * Math.cos(Math.PI / SIDES); // ~0.814
+    const faceW = 2 * R * Math.sin(Math.PI / SIDES); // ~0.940
+    const wallT = 0.068;
+
+    // Bottom hexagonal plate + antique bronze-gold hex trim (vertices measured from +Z to align with face 0 facing +Z!)
+    const baseShape = new THREE.Shape();
+    for (let i = 0; i < SIDES; i++) {
+      const a = (i / SIDES) * TWO_PI + Math.PI / SIDES;
+      const x = Math.sin(a) * (R + 0.02);
+      const y = Math.cos(a) * (R + 0.02);
+      if (i === 0) baseShape.moveTo(x, y);
+      else baseShape.lineTo(x, y);
+    }
+    baseShape.closePath();
+
+    const baseGeo = trackGeo(new THREE.ExtrudeGeometry(baseShape, {
+      depth: 0.072,
+      bevelEnabled: true,
+      bevelThickness: 0.018,
+      bevelSize: 0.018,
+      bevelSegments: 2,
+    }));
+    baseGeo.rotateX(Math.PI / 2);
+    baseGeo.translate(0, -HALF_H + 0.02, 0);
+    group.add(new THREE.Mesh(baseGeo, graphiteMat));
+
+    const baseTrim = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(R + 0.055, R + 0.055, 0.062, SIDES)),
+      bronzeMat,
+    );
+    baseTrim.rotation.y = Math.PI / SIDES;
+    baseTrim.position.y = -HALF_H - 0.036;
+    group.add(baseTrim);
+
+    // 6 Hinged Side Walls
+    const panelGeo = trackGeo(new THREE.BoxGeometry(faceW - 0.026, H - 0.04, wallT));
+    const hTrimGeo = trackGeo(new THREE.BoxGeometry(faceW + 0.012, 0.058, wallT + 0.032));
+    const sidePivots = [];
+    const faceWrappers = [];
+    for (let i = 0; i < SIDES; i++) {
+      const theta = (i / SIDES) * TWO_PI; // face 0 faces +Z directly!
+      const wrapper = new THREE.Group();
+      wrapper.rotation.y = theta;
+      group.add(wrapper);
+
+      const pivot = new THREE.Group();
+      pivot.position.set(0, -HALF_H, apothem);
+      wrapper.add(pivot);
+
+      const panel = new THREE.Mesh(panelGeo, graphiteMat);
+      panel.position.set(0, HALF_H, 0);
+      pivot.add(panel);
+
+      const topTrim = new THREE.Mesh(hTrimGeo, bronzeMat);
+      topTrim.position.set(0, H - 0.025, 0);
+      pivot.add(topTrim);
+
+      const botTrim = new THREE.Mesh(hTrimGeo, bronzeMat);
+      botTrim.position.set(0, 0.025, 0);
+      pivot.add(botTrim);
+
+      sidePivots.push(pivot);
+      faceWrappers.push(pivot);
+    }
+
+    // 6 Sculpted Antique Bronze-Gold Vertical Ribs at vertices (measured from +Z!)
+    const ribGeo = trackGeo(new THREE.BoxGeometry(0.088, H + 0.06, 0.088));
+    const vertexRibs = [];
+    for (let i = 0; i < SIDES; i++) {
+      const a = (i / SIDES) * TWO_PI + Math.PI / SIDES;
+      const rib = new THREE.Mesh(ribGeo, bronzeMat);
+      rib.position.set(Math.sin(a) * R, 0, Math.cos(a) * R);
+      rib.rotation.y = a + Math.PI / 4;
+      group.add(rib);
+      vertexRibs.push({ mesh: rib, angle: a });
+    }
+
+    // Hexagonal Vault Lid (lifts & spins cleanly when all 3 mechanical locks open!)
+    const lidGroup = new THREE.Group();
+    lidGroup.position.y = HALF_H + 0.02;
+    group.add(lidGroup);
+
+    const lidShape = new THREE.Shape();
+    for (let i = 0; i < SIDES; i++) {
+      const a = (i / SIDES) * TWO_PI + Math.PI / SIDES;
+      const x = Math.sin(a) * (R + 0.042);
+      const y = Math.cos(a) * (R + 0.042);
+      if (i === 0) lidShape.moveTo(x, y);
+      else lidShape.lineTo(x, y);
+    }
+    lidShape.closePath();
+
+    const lidGeo = trackGeo(new THREE.ExtrudeGeometry(lidShape, {
+      depth: 0.082,
+      bevelEnabled: true,
+      bevelThickness: 0.022,
+      bevelSize: 0.022,
+      bevelSegments: 2,
+    }));
+    lidGeo.rotateX(Math.PI / 2);
+    lidGeo.translate(0, 0.082, 0);
+    lidGroup.add(new THREE.Mesh(lidGeo, graphiteMat));
+
+    const lidRim = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(R + 0.08, R + 0.08, 0.048, SIDES)),
+      bronzeMat,
+    );
+    lidRim.rotation.y = Math.PI / SIDES;
+    lidRim.position.y = 0.022;
+    lidGroup.add(lidRim);
+
+    // Spoked vault wheel medallion on top lid
+    const wheelGroup = new THREE.Group();
+    wheelGroup.position.y = 0.118;
+    lidGroup.add(wheelGroup);
+    const wheelRing = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.42, 0.032, 10, 32)), bronzeMat);
+    wheelRing.rotation.x = Math.PI / 2;
+    wheelGroup.add(wheelRing);
+    for (let sp = 0; sp < 3; sp++) {
+      const spoke = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.84, 0.024, 0.036)), bronzeMat);
+      spoke.rotation.y = (sp / 3) * Math.PI;
+      wheelGroup.add(spoke);
+    }
+    const wheelHub = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.11, 0.13, 0.055, 6)), bronzeMat);
+    wheelGroup.add(wheelHub);
+
+    // 3 Mechanical Rotating Dial Locks on alternating faces (0 deg, 120 deg, 240 deg -> indices 0, 2, 4)
+    const lockFaces = [0, 2, 4];
+    const bezelGeo = trackGeo(new THREE.TorusGeometry(0.285, 0.036, 12, 32));
+    const backDiscGeo = trackGeo(new THREE.CylinderGeometry(0.265, 0.275, 0.038, 28));
+    backDiscGeo.rotateX(Math.PI / 2);
+    const tickGeo = trackGeo(new THREE.BoxGeometry(0.046, 0.105, 0.024));
+    const leverBarGeo = trackGeo(new THREE.BoxGeometry(0.082, 0.48, 0.044));
+    const leverTipGeo = trackGeo(new THREE.CylinderGeometry(0.056, 0.056, 0.052, 12));
+    leverTipGeo.rotateX(Math.PI / 2);
+    const hubCapGeo = trackGeo(new THREE.CylinderGeometry(0.105, 0.115, 0.062, 16));
+    hubCapGeo.rotateX(Math.PI / 2);
+    const coreGeo = trackGeo(new THREE.CircleGeometry(0.072, 24));
+    const auraGeo = trackGeo(new THREE.PlaneGeometry(0.92, 0.92));
+    const hitGeo = trackGeo(new THREE.SphereGeometry(0.44, 12, 12));
+    const hitMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
+
+    const dials = [];
+    const hitTargets = [];
+
+    for (let di = 0; di < lockFaces.length; di++) {
+      const fIdx = lockFaces[di];
+      const facePivot = faceWrappers[fIdx];
+
+      const dialAnchor = new THREE.Group();
+      dialAnchor.position.set(0, HALF_H, wallT * 0.5 + 0.012);
+      facePivot.add(dialAnchor);
+
+      // Backing plate & outer bronze-gold bezel
+      const backDisc = new THREE.Mesh(
+        backDiscGeo,
+        trackMat(new THREE.MeshStandardMaterial({
+          color: 0x111622,
+          roughness: 0.36,
+          metalness: 0.85,
+        })),
+      );
+      dialAnchor.add(backDisc);
+
+      const bezel = new THREE.Mesh(bezelGeo, bronzeMat);
+      bezel.position.z = 0.022;
+      dialAnchor.add(bezel);
+
+      // Vertical alignment target slot ticks at 12 o'clock & 6 o'clock
+      const tickMat = trackMat(new THREE.MeshStandardMaterial({
+        color: 0xd9a84e,
+        emissive: new THREE.Color(0xf59e0b),
+        emissiveIntensity: 0.15,
+        roughness: 0.25,
+        metalness: 0.85,
+      }));
+      const topTick = new THREE.Mesh(tickGeo, tickMat);
+      topTick.position.set(0, 0.34, 0.036);
+      dialAnchor.add(topTick);
+      const botTick = new THREE.Mesh(tickGeo, tickMat);
+      botTick.position.set(0, -0.34, 0.036);
+      dialAnchor.add(botTick);
+
+      // Rotating mechanical lever bar (starts tilted closed at 45° -> rotates to 0° vertical!)
+      const leverPivot = new THREE.Group();
+      leverPivot.position.z = 0.044;
+      leverPivot.rotation.z = Math.PI / 4; // 45° closed!
+      dialAnchor.add(leverPivot);
+
+      const leverBar = new THREE.Mesh(leverBarGeo, bronzeMat);
+      leverPivot.add(leverBar);
+
+      const tipTop = new THREE.Mesh(leverTipGeo, bronzeMat);
+      tipTop.position.y = 0.22;
+      leverPivot.add(tipTop);
+
+      const tipBot = new THREE.Mesh(leverTipGeo, bronzeMat);
+      tipBot.position.y = -0.22;
+      leverPivot.add(tipBot);
+
+      const hubCap = new THREE.Mesh(hubCapGeo, bronzeMat);
+      hubCap.position.z = 0.012;
+      leverPivot.add(hubCap);
+
+      // Glowing inner jewel core: amber-locked -> luminous ice-blue unlocked!
+      const coreMat = trackMat(new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        emissive: new THREE.Color(0xf59e0b),
+        emissiveIntensity: 0.65,
+        roughness: 0.14,
+        metalness: 0.2,
+      }));
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      coreMesh.position.z = 0.046;
+      leverPivot.add(coreMesh);
+
+      // Soft blinking glow aura (shows after 5s idle on locked dials!)
+      const auraMat = trackMat(new THREE.MeshBasicMaterial({
+        map: ringGlowTex,
+        color: 0xffc85a,
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }));
+      const aura = new THREE.Mesh(auraGeo, auraMat);
+      aura.position.z = 0.036;
+      dialAnchor.add(aura);
+
+      const hit = new THREE.Mesh(hitGeo, hitMat);
+      hit.position.z = 0.08;
+      hit.userData.dialIndex = di;
+      dialAnchor.add(hit);
+      hitTargets.push(hit);
+
+      dials.push({
+        id: di,
+        dialAnchor,
+        leverPivot,
+        coreMat,
+        tickMat,
+        aura,
+        auraMat,
+        hit,
+        unlocked: false,
+        unlockT: 0,
+      });
+    }
+
+    return {
+      variant: 'dials',
+      group,
+      lidGroup,
+      wheelGroup,
+      sidePivots,
+      vertexRibs,
+      dials,
+      hitTargets,
+    };
   }
 
   // =========================================================================
@@ -3723,13 +4788,19 @@ export function createGift3DEngine(containerEl) {
     const myToken = seqToken;
 
     const { onPhaseChange, onSfx, onComplete, onUserInteract } = callbacks;
+    const variant = getVariantKey(profile);
+    const theme = getVariantTheme(variant);
 
     rootGroup = new THREE.Group();
     scene.add(rootGroup);
 
     // Build all 4 nested physical objects ONCE in the exact same 3D scene!
-    const box1 = buildBox1(profile);
-    const box2 = buildBox2();
+    const box1 = buildBox1(profile, variant);
+    const box2 = variant === 'ga'
+      ? buildBox2Octagon()
+      : variant === 's'
+        ? buildBox2HexVault()
+        : buildBox2();
     const env = buildEnvelope(profile);
     const card = buildScratchCard(profile);
 
@@ -3737,8 +4808,8 @@ export function createGift3DEngine(containerEl) {
     //   rootGroup -> box1 -> box2 -> env -> card
     rootGroup.add(box1.group);
 
-    box2.group.scale.setScalar(0.55);
-    box2.group.position.set(0, -0.22, 0);
+    box2.group.scale.setScalar(variant === 's' ? 0.48 : variant === 'ga' ? 0.50 : 0.55);
+    box2.group.position.set(0, variant === 'g' ? -0.22 : -0.20, 0);
     box1.group.add(box2.group);
 
     env.group.scale.setScalar(0.36);
@@ -3764,16 +4835,16 @@ export function createGift3DEngine(containerEl) {
     let envFader = null;
 
     // Initial Box 1 camera & orbit setup
-    const b1Goal = getBox1CameraGoal();
+    const b1Goal = getBox1CameraGoal(variant);
     camGoalPos.copy(b1Goal.camPos);
     camGoalLook.copy(b1Goal.lookPos);
     camera.position.copy(camGoalPos);
     camTarget.copy(camGoalLook);
 
-    orbit.rotX = 0.26;
-    orbit.targetX = 0.26;
-    orbit.rotY = -0.45;
-    orbit.targetY = -0.45;
+    orbit.rotX = variant === 'ga' ? 0.30 : 0.26;
+    orbit.targetX = orbit.rotX;
+    orbit.rotY = variant === 's' ? -0.52 : -0.45;
+    orbit.targetY = orbit.rotY;
     orbit.velX = orbit.velY = 0;
     orbit.minX = -0.30;
     orbit.maxX = 0.88;
@@ -3942,7 +5013,7 @@ export function createGift3DEngine(containerEl) {
         ribbonDustTimer = 0;
         spawnBurst(new THREE.Vector3(0, 1.18, 0.25), {
           count: 34,
-          colors: [0xffe796, 0xffc64b, 0xffffff],
+          colors: theme.box1Burst,
           speed: 2.2,
           upBias: 1.25,
           life: 0.95,
@@ -3954,7 +5025,7 @@ export function createGift3DEngine(containerEl) {
         box1ShakeT = 0.80;
         spawnBurst(new THREE.Vector3(0, 0.72, 0), {
           count: 34,
-          colors: [0xffe796, 0xffcf5c, 0x87d8ff],
+          colors: theme.box1Burst,
           speed: 2.3,
           upBias: 0.9,
         });
@@ -3971,21 +5042,42 @@ export function createGift3DEngine(containerEl) {
 
         spawnBurst(new THREE.Vector3(0, 0.85, 0), {
           count: 95,
-          colors: [0xffe58c, 0xffffff, 0x74d1ff, 0xffbe4a],
+          colors: theme.box1Burst.concat([theme.box2InnerGlow]),
           speed: 4.1,
           upBias: 2.4,
           life: 1.45,
         });
         onSfx?.('openBox');
 
-        const b2Goal = getBox2CameraGoal();
+        const b2Goal = getBox2CameraGoal(variant);
         camGoalPos.copy(b2Goal.camPos);
         camGoalLook.copy(b2Goal.lookPos);
       }
     }
 
+    function beginBox2ToEnvTransition() {
+      phase = 'trans_b2_env';
+      box2UnfoldT = 0;
+      transT = 0;
+      detachedInPhase = false;
+      box2Fader = createGroupFader(box2.group, new Set([env.group]));
+
+      spawnBurst(new THREE.Vector3(0, 0.35, 0), {
+        count: 112,
+        colors: theme.box2Burst,
+        speed: 4.3,
+        upBias: 1.9,
+        life: 1.4,
+      });
+      onSfx?.('openBox');
+
+      const envGoal = getEnvelopeCameraGoal(false);
+      camGoalPos.copy(envGoal.camPos);
+      camGoalLook.copy(envGoal.lookPos);
+    }
+
     function breakBox2Seal(sealObj) {
-      if (phase !== 'box2' || !sealObj || sealObj.broken) return;
+      if (phase !== 'box2' || box2.variant !== 'tapes' || !sealObj || sealObj.broken) return;
       onUserInteract?.();
       sealObj.broken = true;
       sealObj.breakT = 0;
@@ -4012,24 +5104,69 @@ export function createGift3DEngine(containerEl) {
       if (box2Broken < 4) {
         onSfx?.('seal');
       } else {
-        phase = 'trans_b2_env';
-        box2UnfoldT = 0;
-        transT = 0;
-        detachedInPhase = false;
-        box2Fader = createGroupFader(box2.group, new Set([env.group]));
+        beginBox2ToEnvTransition();
+      }
+    }
 
-        spawnBurst(new THREE.Vector3(0, 0.35, 0), {
-          count: 112,
-          colors: [0xffe58c, 0x74d1ff, 0xffffff, 0xffc64b],
-          speed: 4.3,
-          upBias: 1.9,
-          life: 1.4,
-        });
-        onSfx?.('openBox');
+    function tapConstellationGem(gemObj) {
+      if (phase !== 'box2' || box2.variant !== 'constellation' || !gemObj || gemObj.lit) return;
+      onUserInteract?.();
+      if (gemObj.id !== box2.activeGemIndex) {
+        // Gentle tactile bounce when tapping an out-of-sequence gem
+        gemObj.wrongShakeT = 0.28;
+        return;
+      }
+      gemObj.lit = true;
+      gemObj.litT = 0;
+      gemObj.hit.visible = false;
+      box2Broken++;
+      box2.activeGemIndex++;
+      box2HintElapsed = 0; // Reset 5s idle glow hint timer after each lit gem!
+      box2ShakeT = 0.16;
 
-        const envGoal = getEnvelopeCameraGoal(false);
-        camGoalPos.copy(envGoal.camPos);
-        camGoalLook.copy(envGoal.lookPos);
+      const wp = new THREE.Vector3();
+      gemObj.gemMesh.getWorldPosition(wp);
+      spawnBurst(wp, {
+        count: 58,
+        colors: [0xf7c5b4, 0xc97eff, 0xffe8b2, 0xffffff],
+        speed: 3.2,
+        upBias: 1.4,
+        life: 1.08,
+        spread: 0.18,
+      });
+
+      if (box2Broken < 4) {
+        onSfx?.('seal');
+      } else {
+        beginBox2ToEnvTransition();
+      }
+    }
+
+    function unlockVaultDial(dialObj) {
+      if (phase !== 'box2' || box2.variant !== 'dials' || !dialObj || dialObj.unlocked) return;
+      onUserInteract?.();
+      dialObj.unlocked = true;
+      dialObj.unlockT = 0;
+      dialObj.hit.visible = false;
+      box2Broken++;
+      box2HintElapsed = 0; // Reset 5s idle glow hint timer after each unlocked dial!
+      box2ShakeT = 0.22;
+
+      const wp = new THREE.Vector3();
+      dialObj.dialAnchor.getWorldPosition(wp);
+      spawnBurst(wp, {
+        count: 58,
+        colors: [0xd9a84e, 0x72d4ff, 0xffe49c, 0xffffff],
+        speed: 3.3,
+        upBias: 1.2,
+        life: 1.08,
+        spread: 0.20,
+      });
+
+      if (box2Broken < 3) {
+        onSfx?.('seal');
+      } else {
+        beginBox2ToEnvTransition();
       }
     }
 
@@ -4103,8 +5240,16 @@ export function createGift3DEngine(containerEl) {
       if (phase === 'box1') {
         triggerBox1Step();
       } else if (phase === 'box2') {
-        const next = box2.seals.find((s) => !s.broken);
-        if (next) breakBox2Seal(next);
+        if (box2.variant === 'constellation') {
+          const next = box2.gems[box2.activeGemIndex];
+          if (next) tapConstellationGem(next);
+        } else if (box2.variant === 'dials') {
+          const next = box2.dials.find((d) => !d.unlocked);
+          if (next) unlockVaultDial(next);
+        } else {
+          const next = box2.seals.find((s) => !s.broken);
+          if (next) breakBox2Seal(next);
+        }
       } else if (phase === 'envelope') {
         openEnvelope();
       } else if (phase === 'envelopeOpen') {
@@ -4156,8 +5301,8 @@ export function createGift3DEngine(containerEl) {
 
     function applyCameraForCurrentPhase() {
       let goal;
-      if (phase === 'box1') goal = getBox1CameraGoal();
-      else if (phase === 'trans_b1_b2' || phase === 'box2') goal = getBox2CameraGoal();
+      if (phase === 'box1') goal = getBox1CameraGoal(variant);
+      else if (phase === 'trans_b1_b2' || phase === 'box2') goal = getBox2CameraGoal(variant);
       else if (phase === 'trans_b2_env' || phase === 'envelope') goal = getEnvelopeCameraGoal(false);
       else if (phase === 'envelopeOpen') goal = getEnvelopeCameraGoal(true);
       else goal = getScratchCardCameraGoal(phase === 'scratchBackRevealed');
@@ -4295,12 +5440,30 @@ export function createGift3DEngine(containerEl) {
         if (hits.length > 0 || box1Step < 3) triggerBox1Step();
       } else if (phase === 'box2') {
         if (hits.length > 0) {
-          // Pick closest unbroken seal hit
-          for (const h of hits) {
-            const idx = h.object.userData.sealIndex;
-            if (idx !== undefined && box2.seals[idx] && !box2.seals[idx].broken) {
-              breakBox2Seal(box2.seals[idx]);
-              return;
+          if (box2.variant === 'constellation') {
+            for (const h of hits) {
+              const idx = h.object.userData.gemIndex;
+              if (idx !== undefined && box2.gems[idx] && !box2.gems[idx].lit) {
+                tapConstellationGem(box2.gems[idx]);
+                return;
+              }
+            }
+          } else if (box2.variant === 'dials') {
+            for (const h of hits) {
+              const idx = h.object.userData.dialIndex;
+              if (idx !== undefined && box2.dials[idx] && !box2.dials[idx].unlocked) {
+                unlockVaultDial(box2.dials[idx]);
+                return;
+              }
+            }
+          } else {
+            // Pick closest unbroken seal hit
+            for (const h of hits) {
+              const idx = h.object.userData.sealIndex;
+              if (idx !== undefined && box2.seals[idx] && !box2.seals[idx].broken) {
+                breakBox2Seal(box2.seals[idx]);
+                return;
+              }
             }
           }
         }
@@ -4345,7 +5508,7 @@ export function createGift3DEngine(containerEl) {
         box2HintElapsed = 0;
       }
 
-      if (phase === 'box1' || phase === 'trans_b1_b2' || phase === 'box2') {
+      if (box2.variant === 'tapes' && (phase === 'box1' || phase === 'trans_b1_b2' || phase === 'box2')) {
         const hintActive = phase === 'box2' && box2HintElapsed >= 5.0;
         const blinkT = hintActive ? box2HintElapsed - 5.0 : 0;
         const ramp = hintActive ? clamp(blinkT / 0.42, 0, 1) : 0;
@@ -4373,8 +5536,104 @@ export function createGift3DEngine(containerEl) {
         }
       }
 
+      // Octagonal jewel box ('ga'): 4-Gem Star Constellation puzzle animations & 5s idle blink hint
+      if (box2.variant === 'constellation' && (phase === 'box2' || phase === 'trans_b2_env')) {
+        const hintActive = phase === 'box2' && box2HintElapsed >= 5.0;
+        const blinkT = hintActive ? box2HintElapsed - 5.0 : 0;
+        const ramp = hintActive ? clamp(blinkT / 0.42, 0, 1) : 0;
+        const cycle = (blinkT % 1.10) / 1.10;
+        const blink = hintActive ? Math.pow(Math.sin(cycle * Math.PI), 1.7) * ramp : 0;
+        const softPulse = (Math.sin(t * 4.2) + 1) * 0.5;
+
+        for (let i = 0; i < box2.gems.length; i++) {
+          const g = box2.gems[i];
+          if (g.wrongShakeT > 0) {
+            g.wrongShakeT = Math.max(0, g.wrongShakeT - dt);
+            g.gemMesh.position.x = Math.sin(t * 58) * 0.04 * (g.wrongShakeT / 0.28);
+          } else {
+            g.gemMesh.position.x = 0;
+          }
+
+          if (g.lit) {
+            g.litT = Math.min(1, g.litT + dt * 2.8);
+            const e = easeOutBack(g.litT);
+            g.gemMat.color.setHex(0xffe6d6);
+            g.gemMat.emissive.setHex(0xffb88c).lerp(new THREE.Color(0xc87aff), 0.32);
+            g.gemMat.emissiveIntensity = 1.05 + softPulse * 0.22;
+            g.gemMesh.rotation.y += dt * 1.1;
+            g.gemMesh.scale.set(0.98, 1.38 + Math.sin(t * 3.0 + i) * 0.05, 0.98);
+            g.haloMat.color.setHex(0xffd2b8);
+            g.haloMat.opacity = 0.28 + softPulse * 0.14;
+            g.halo.scale.setScalar(0.92 + softPulse * 0.08);
+            g.beamMat.opacity = clamp(e, 0, 1) * (0.85 + softPulse * 0.15);
+            g.beam.scale.set(1, 1, clamp(e, 0.01, 1));
+          } else if (i === box2.activeGemIndex && phase === 'box2') {
+            // Active target gem glows warmly & unmistakably blinks after 5s idle!
+            g.gemMat.color.setHex(0xffd9c4);
+            g.gemMat.emissive.setHex(0xffa970).lerp(new THREE.Color(0xffe8a8), blink * 0.65);
+            g.gemMat.emissiveIntensity = 0.62 + softPulse * 0.28 + blink * 0.85;
+            g.gemMesh.rotation.y += dt * 1.65;
+            const sPop = 1.02 + softPulse * 0.07 + blink * 0.14;
+            g.gemMesh.scale.set(0.95 * sPop, 1.34 * sPop, 0.95 * sPop);
+            g.haloMat.color.setHex(0xffe0a8);
+            g.haloMat.opacity = 0.22 + softPulse * 0.18 + blink * 0.56;
+            g.halo.scale.setScalar(0.96 + softPulse * 0.12 + blink * 0.38);
+            g.beamMat.opacity = 0;
+          } else {
+            // Future unlit gem rests calm & jewel-dark
+            g.gemMat.color.setHex(0x521e78);
+            g.gemMat.emissive.setHex(0x7c32b0);
+            g.gemMat.emissiveIntensity = 0.08;
+            g.gemMesh.rotation.y += dt * 0.25;
+            g.gemMesh.scale.set(0.92, 1.28, 0.92);
+            g.haloMat.opacity = 0;
+            g.beamMat.opacity = 0;
+          }
+        }
+
+        const litFrac = box2Broken / 4;
+        box2.medStarMat.emissiveIntensity = 0.16 + litFrac * 0.95;
+        box2.medallionGroup.rotation.y += dt * (0.28 + litFrac * 0.9);
+      }
+
+      // Hexagonal graphite vault ('s'): 3 Mechanical Rotating Locks animations & 5s idle blink hint
+      if (box2.variant === 'dials' && (phase === 'box2' || phase === 'trans_b2_env')) {
+        const hintActive = phase === 'box2' && box2HintElapsed >= 5.0;
+        const blinkT = hintActive ? box2HintElapsed - 5.0 : 0;
+        const ramp = hintActive ? clamp(blinkT / 0.42, 0, 1) : 0;
+        const cycle = (blinkT % 1.15) / 1.15;
+        const blink = hintActive ? Math.pow(Math.sin(cycle * Math.PI), 1.8) * ramp : 0;
+
+        for (let i = 0; i < box2.dials.length; i++) {
+          const d = box2.dials[i];
+          if (d.unlocked) {
+            d.unlockT = Math.min(1, d.unlockT + dt * 2.4);
+            const e = easeOutBack(d.unlockT);
+            d.leverPivot.rotation.z = lerp(Math.PI / 4, 0, e);
+            d.coreMat.color.setHex(0x72dcff);
+            d.coreMat.emissive.setHex(0x46c8ff);
+            d.coreMat.emissiveIntensity = 1.05;
+            d.tickMat.emissive.setHex(0x46c8ff);
+            d.tickMat.emissiveIntensity = 0.85;
+            d.auraMat.color.setHex(0x66d4ff);
+            d.auraMat.opacity = 0.20 * (1 - clamp((d.unlockT - 0.5) * 2, 0, 1));
+          } else {
+            d.coreMat.color.setHex(0xf59e0b);
+            d.coreMat.emissive.setHex(0xf59e0b);
+            d.coreMat.emissiveIntensity = 0.55 + blink * 0.95;
+            d.tickMat.emissive.setHex(0xf59e0b);
+            d.tickMat.emissiveIntensity = 0.14 + blink * 0.72;
+            d.auraMat.color.setHex(0xffc85a);
+            d.auraMat.opacity = blink * 0.62;
+            if (blink > 0.015) {
+              d.aura.scale.setScalar(0.92 + blink * 0.24);
+            }
+          }
+        }
+      }
+
       // Tear & peel Box 2 edge tapes cleanly right along the 90-degree crease!
-      if (phase === 'box2' || phase === 'trans_b2_env') {
+      if (box2.variant === 'tapes' && (phase === 'box2' || phase === 'trans_b2_env')) {
         for (const s of box2.seals) {
           if (!s.broken || !s.anchor.visible) continue;
           s.breakT += dt;
@@ -4621,7 +5880,13 @@ export function createGift3DEngine(containerEl) {
           tStartPos.copy(box2.group.position);
           tStartQuat.copy(box2.group.quaternion);
           tStartScale.copy(box2.group.scale);
-          tTargetQuat.setFromEuler(new THREE.Euler(0.32, -0.44, 0, 'YXZ'));
+          tTargetQuat.setFromEuler(
+            variant === 'ga'
+              ? new THREE.Euler(0.62, -0.32, 0, 'YXZ')
+              : variant === 's'
+                ? new THREE.Euler(0.22, -0.28, 0, 'YXZ')
+                : new THREE.Euler(0.32, -0.44, 0, 'YXZ'),
+          );
           tEndScale.setScalar(1.0);
         }
 
@@ -4638,7 +5903,7 @@ export function createGift3DEngine(containerEl) {
           box1.group.position.y -= dt * 2.75 * e;
           box1Fader?.setOpacity(1 - easeOutCubic(clamp(p * 1.25, 0, 1)));
 
-          innerGlowLight.color.setHex(0x88d8ff);
+          innerGlowLight.color.setHex(theme.box2InnerGlow);
           innerGlowLight.intensity = lerp(3.4, 1.3, e);
           shadowMesh.position.y = lerp(-1.20, -1.35, e);
           shadowMesh.scale.setScalar(lerp(0.95, 0.84, e));
@@ -4650,7 +5915,7 @@ export function createGift3DEngine(containerEl) {
             orbit.rotY = orbit.targetY = settled.y;
             orbit.velX = orbit.velY = 0;
             orbit.minX = -0.82;
-            orbit.maxX = 0.96;
+            orbit.maxX = variant === 'ga' ? 1.18 : 0.96;
             orbit.autoSpin = 0.0; // NEVER auto-spin on Box 2!
             box2HintElapsed = 0;
             phase = 'box2';
@@ -4658,13 +5923,13 @@ export function createGift3DEngine(containerEl) {
           }
         } else {
           // Initial pop lift inside Box 1 before detaching
-          box2.group.position.y = lerp(-0.22, 0.36, easeOutCubic(transT / 0.14));
-          innerGlowLight.color.setHex(0x88d8ff);
+          box2.group.position.y = lerp(variant === 'g' ? -0.22 : -0.20, 0.36, easeOutCubic(transT / 0.14));
+          innerGlowLight.color.setHex(theme.box2InnerGlow);
           innerGlowLight.intensity = 4.2;
         }
       }
 
-      // ---- PHASE: box2 (360° free orbit, NO auto-rotation on seal break!) ----
+      // ---- PHASE: box2 (360° free orbit, NO auto-rotation on puzzle step!) ----
       else if (phase === 'box2') {
         let shakeX = 0;
         let shakeY = 0;
@@ -4684,7 +5949,7 @@ export function createGift3DEngine(containerEl) {
 
         // Inner envelope gently hovers inside Box 2
         env.group.rotation.y = t * 0.55;
-        innerGlowLight.color.setHex(0x69cbff);
+        innerGlowLight.color.setHex(theme.box2InnerGlow);
         innerGlowLight.intensity = 1.05 + Math.sin(t * 3.0) * 0.32;
       }
 
@@ -4693,15 +5958,50 @@ export function createGift3DEngine(containerEl) {
         box2UnfoldT += dt;
         transT += dt;
 
-        // Bloom all 4 walls + top lid cleanly outward
         const up = clamp(box2UnfoldT / 0.72, 0, 1);
         const ue = easeOutBack(up);
-        const openAngle = ue * (Math.PI * 0.58);
-        box2.facePivots.front.rotation.x = openAngle;
-        box2.facePivots.back.rotation.x = -openAngle;
-        box2.facePivots.right.rotation.z = -openAngle;
-        box2.facePivots.left.rotation.z = openAngle;
-        box2.facePivots.top.rotation.x = -ue * (Math.PI * 0.85);
+
+        if (box2.variant === 'constellation') {
+          // Octagonal lid spins & lifts gracefully; 8 side petals bloom outward like a lotus!
+          const liftE = easeOutCubic(up);
+          box2.medallionGroup.rotation.y += dt * 7.5;
+          box2.lidGroup.position.y = 0.645 + liftE * 2.85;
+          box2.lidGroup.rotation.y = liftE * 1.45;
+          if (liftE > 0.92) box2.lidGroup.visible = false;
+          const openAngle = ue * (Math.PI * 0.56);
+          for (const piv of box2.sidePivots) {
+            piv.rotation.x = openAngle;
+          }
+          for (const cp of box2.cornerPillars) {
+            cp.group.position.x = Math.cos(cp.angle) * (0.92 + liftE * 0.85);
+            cp.group.position.z = Math.sin(cp.angle) * (0.92 + liftE * 0.85);
+            cp.group.position.y = -liftE * 0.45;
+          }
+        } else if (box2.variant === 'dials') {
+          // Hexagonal vault lid lifts & spins; all 6 walls unfold cleanly outward!
+          const liftE = easeOutCubic(up);
+          box2.wheelGroup.rotation.y += dt * 8.0;
+          box2.lidGroup.position.y = 0.70 + liftE * 2.85;
+          box2.lidGroup.rotation.y = liftE * 1.35;
+          if (liftE > 0.92) box2.lidGroup.visible = false;
+          const openAngle = ue * (Math.PI * 0.58);
+          for (const piv of box2.sidePivots) {
+            piv.rotation.x = openAngle;
+          }
+          for (const vr of box2.vertexRibs) {
+            vr.mesh.position.x = Math.sin(vr.angle) * (0.94 + liftE * 0.88);
+            vr.mesh.position.z = Math.cos(vr.angle) * (0.94 + liftE * 0.88);
+            vr.mesh.position.y = -liftE * 0.42;
+          }
+        } else {
+          // Bloom all 4 cube walls + top lid cleanly outward
+          const openAngle = ue * (Math.PI * 0.58);
+          box2.facePivots.front.rotation.x = openAngle;
+          box2.facePivots.back.rotation.x = -openAngle;
+          box2.facePivots.right.rotation.z = -openAngle;
+          box2.facePivots.left.rotation.z = openAngle;
+          box2.facePivots.top.rotation.x = -ue * (Math.PI * 0.85);
+        }
 
         if (!detachedInPhase && transT >= 0.22) {
           detachedInPhase = true;
