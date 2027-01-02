@@ -2497,15 +2497,15 @@ export function createGift3DEngine(containerEl) {
     const boxBotY = -boxH / 2 - 0.065;                     // ~-0.805 (stops cleanly above baseTrim!)
 
     // Helper: builds a high-segment flat silk strip following an exact polyline with outward-safe
-    // micro-bevels (NO CatmullRom corner cutting that sinks inside box corners!).
+    // micro-bevels, storing exact centerline points & arc lengths for realistic banana-peel unwrapping!
     function makeAnimatedSilkStrip(pathPoints, width, segsU, outwardDir, sideAxis, mat) {
-      // Compute cumulative arc length along exact polyline segments
       const cumLen = [0];
       for (let i = 1; i < pathPoints.length; i++) {
         cumLen.push(cumLen[i - 1] + pathPoints[i].distanceTo(pathPoints[i - 1]));
       }
       const totalLen = cumLen[cumLen.length - 1] || 1;
       const pts = [];
+      const arcLens = [];
       for (let i = 0; i <= segsU; i++) {
         const target = (i / segsU) * totalLen;
         let segIdx = 0;
@@ -2514,13 +2514,12 @@ export function createGift3DEngine(containerEl) {
         const segEnd = cumLen[segIdx + 1];
         const tLocal = segEnd > segStart ? (target - segStart) / (segEnd - segStart) : 0;
         pts.push(new THREE.Vector3().lerpVectors(pathPoints[segIdx], pathPoints[segIdx + 1], tLocal));
+        arcLens.push(target);
       }
 
       const verts = [];
       const uvs = [];
       const indices = [];
-      const uAttr = [];
-
       const hw = width / 2;
       for (let i = 0; i <= segsU; i++) {
         const u = i / segsU;
@@ -2529,7 +2528,6 @@ export function createGift3DEngine(containerEl) {
         const right = p.clone().addScaledVector(sideAxis, hw);
         verts.push(left.x, left.y, left.z, right.x, right.y, right.z);
         uvs.push(0, u * 4.5, 1, u * 4.5);
-        uAttr.push(u, u);
         if (i < segsU) {
           const a = i * 2;
           const b = a + 1;
@@ -2550,8 +2548,11 @@ export function createGift3DEngine(containerEl) {
       return {
         mesh,
         geo,
-        basePos: new Float32Array(verts),
-        uVals: new Float32Array(uAttr),
+        pts,
+        arcLens,
+        totalLen,
+        topCornerS: cumLen[2] || totalLen * 0.36, // arc length where lid top meets vertical edge
+        hw,
         outward: outwardDir.clone().normalize(),
         side: sideAxis.clone().normalize(),
         segsU,
@@ -2579,7 +2580,7 @@ export function createGift3DEngine(containerEl) {
         new THREE.Vector3(d.x * boxHalf, lidBotY - 0.02, d.z * boxHalf),
         new THREE.Vector3(d.x * boxHalf, boxBotY, d.z * boxHalf),
       ];
-      return makeAnimatedSilkStrip(pts, rWidth, 30, cfg.out, cfg.side, silkMat);
+      return makeAnimatedSilkStrip(pts, rWidth, 44, cfg.out, cfg.side, silkMat);
     });
 
     // High-gloss metallic foil material for the multi-loop gift bow (star/pom-pom bow)
@@ -2711,13 +2712,14 @@ export function createGift3DEngine(containerEl) {
 
     // 2 Wide Flat Metallic Ribbon Tails fanning out in a V like the reference bow (strictly OUTSIDE lid!)
     const ribbonTails = [-1, 1].map((sign) => {
+      const xSpread = sign > 0 ? 0.34 : 0.48; // Keep right tail clear of the front-right gift tag!
       const tailPoints = [
-        new THREE.Vector3(sign * 0.06, 0.014, 0.10),
-        new THREE.Vector3(sign * 0.26, 0.014, 0.56),
-        new THREE.Vector3(sign * 0.46, 0.014, 1.04),
-        new THREE.Vector3(sign * 0.50, 0.010, 1.135),
-        new THREE.Vector3(sign * 0.53, -0.025, 1.162),
-        new THREE.Vector3(sign * 0.57, -0.34, 1.174),
+        new THREE.Vector3(sign * 0.05, 0.014, 0.10),
+        new THREE.Vector3(sign * (xSpread * 0.50), 0.014, 0.56),
+        new THREE.Vector3(sign * (xSpread * 0.88), 0.014, 1.04),
+        new THREE.Vector3(sign * (xSpread * 0.96), 0.010, 1.135),
+        new THREE.Vector3(sign * (xSpread * 1.00), -0.025, 1.162),
+        new THREE.Vector3(sign * (xSpread * 1.06), -0.34, 1.174),
       ];
       const segs = 24;
       const cumLen = [0];
@@ -2775,18 +2777,35 @@ export function createGift3DEngine(containerEl) {
       };
     });
 
-    // Hanging Gift Tag (Three Kings attribution, fades away gently with the untied ribbon)
+    // Hanging Gift Tag — PHYSICALLY connected by a continuous golden cord from the bow center
+    // over the front-right lid edge straight into a 3D brass ring seated EXACTLY in the tag's eyelet!
+    const tagAnchorPt = new THREE.Vector3(0.64, -0.22, 1.185);
+    const cordCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.04, 0.05, 0.02),
+      new THREE.Vector3(0.32, 0.042, 0.54),
+      new THREE.Vector3(0.58, 0.032, 1.09),
+      new THREE.Vector3(0.62, -0.01, 1.165),
+      new THREE.Vector3(0.635, -0.11, 1.182),
+      tagAnchorPt.clone(),
+    ], false, 'centripetal', 0.15);
+    const tagCordMesh = new THREE.Mesh(
+      trackGeo(new THREE.TubeGeometry(cordCurve, 28, 0.019, 8, false)),
+      silkKnotMat,
+    );
+    bowGroup.add(tagCordMesh);
+
+    // Pivot sits EXACTLY at the eyelet hole so idle swaying swings naturally from the cord!
     const tagPivot = new THREE.Group();
-    tagPivot.position.set(0.32, 0.06, 0.42);
+    tagPivot.position.copy(tagAnchorPt);
     bowGroup.add(tagPivot);
 
-    const cordCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.24, 0.02, -0.22),
-      new THREE.Vector3(-0.08, 0.06, 0.18),
-      new THREE.Vector3(0.18, -0.04, 0.52),
-      new THREE.Vector3(0.32, -0.18, 0.78),
-    ]);
-    tagPivot.add(new THREE.Mesh(trackGeo(new THREE.TubeGeometry(cordCurve, 16, 0.016, 6, false)), silkKnotMat));
+    // 3D brass ring linking the cord endpoint to the tag eyelet hole
+    const eyeletRing = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.036, 0.010, 10, 22)),
+      silkKnotMat,
+    );
+    eyeletRing.rotation.y = Math.PI * 0.18;
+    tagPivot.add(eyeletRing);
 
     const tagMatFront = trackMat(new THREE.MeshStandardMaterial({
       map: tagTex,
@@ -2802,12 +2821,17 @@ export function createGift3DEngine(containerEl) {
       transparent: true,
       opacity: 1,
     }));
+    const tagW = 0.96;
+    const tagH = 0.56;
     const tagMesh = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(0.96, 0.56, 0.028)),
+      trackGeo(new THREE.BoxGeometry(tagW, tagH, 0.028)),
       [tagMatEdge, tagMatEdge, tagMatEdge, tagMatEdge, tagMatFront, tagMatFront],
     );
-    tagMesh.position.set(0.58, -0.34, 0.86);
-    tagMesh.rotation.set(-0.28, -0.12, -0.14);
+    // Align printed eyelet (62/512 along width -> x = -0.364 local) to exact (0,0,0) in tagPivot!
+    tagMesh.rotation.set(-0.08, -0.10, -0.18);
+    const eyeletLocal = new THREE.Vector3(((62 / 512) - 0.5) * tagW, 0, 0);
+    eyeletLocal.applyEuler(tagMesh.rotation);
+    tagMesh.position.copy(eyeletLocal).negate();
     tagPivot.add(tagMesh);
 
     const hitSphere = new THREE.Mesh(
@@ -4438,102 +4462,136 @@ export function createGift3DEngine(containerEl) {
         }
 
         if (!ribbonsFlying) {
-          box1.tagPivot.rotation.z = Math.sin(t * 2.1) * 0.05;
+          box1.tagPivot.rotation.z = Math.sin(t * 2.1) * 0.045;
         } else {
           ribbonT += dt;
-          const UNTIE_DUR = 1.08;
-          const p = clamp(ribbonT / UNTIE_DUR, 0, 1);
+          const PEEL_DUR = 1.32;
+          const p = clamp(ribbonT / PEEL_DUR, 0, 1);
 
-          // Phase A (0.0 -> 0.34): Crisp physical release — bow blooms slightly & lifts off the lid,
-          // while the 4 firm satin cross-bands loosen cleanly outward from the box walls.
-          const pa = easeOutCubic(clamp(p / 0.34, 0, 1));
-          // Phase B (0.34 -> 1.0): Whole metallic star bow gracefully lifts & glides upward with a
-          // subtle royal twist (like lifting a real gift bow off the box!), while the 4 wide cross-bands
-          // slide cleanly outward & down as firm flat ribbons (ZERO wiggly paper-string artifacts!).
-          const pb = easeInOutCubic(clamp((p - 0.34) / 0.66, 0, 1));
-
-          // 1. Metallic star bow lifts smoothly as a cohesive physical rosette, blooming gently as it rises
-          box1.bowGroup.position.y = (box1.lidTopY + 0.018) + pa * 0.14 + pb * 1.65;
-          box1.bowGroup.rotation.y = pb * 0.62;
-          box1.bowGroup.rotation.x = -pb * 0.24;
-          const bowScale = 1 + pa * 0.05 - pb * 0.10;
-          box1.bowGroup.scale.setScalar(bowScale);
+          // 1. Cut at top center: the star bow + attached tag/cord lift off swiftly & cleanly
+          //    within the first 0.58s, clearing the top so you watch the 4 bands peel like a banana!
+          const bowP = clamp(p / 0.52, 0, 1);
+          const bowE = easeInOutCubic(bowP);
+          box1.bowGroup.position.y = (box1.lidTopY + 0.018) + bowE * 2.15;
+          box1.bowGroup.rotation.y = bowE * 0.48;
+          box1.bowGroup.rotation.x = -bowE * 0.16;
+          box1.tagPivot.rotation.z = Math.sin(t * 2.1) * 0.045 - bowE * 0.22;
 
           for (const tier of box1.bowTiers) {
-            const bloom = pa * 0.10 + pb * (0.14 + tier.tierIndex * 0.04);
+            const bloom = bowE * (0.14 + tier.tierIndex * 0.04);
             for (const lp of tier.loops) {
               lp.petal.rotation.z = lp.baseTilt - bloom;
             }
           }
 
-          // 2. Wide flat ribbon tails stay crisp & firm, flaring gently outward as the bow lifts
-          for (const tail of box1.ribbonTails) {
-            tail.mesh.position.set(
-              tail.sign * (pa * 0.04 + pb * 0.12),
-              pa * 0.02 + pb * 0.08,
-              pa * 0.04 + pb * 0.10,
-            );
-            tail.mesh.rotation.x = -(pa * 0.08 + pb * 0.28);
-            tail.mesh.rotation.z = tail.sign * (pa * 0.05 + pb * 0.14);
-          }
+          const bowAlpha = bowP <= 0.35 ? 1 : clamp(1 - (bowP - 0.35) / 0.65, 0, 1);
+          box1.foilBowMat.opacity = bowAlpha;
+          box1.silkKnotMat.opacity = bowAlpha;
+          box1.tagMatFront.opacity = bowAlpha;
+          box1.tagMatEdge.opacity = bowAlpha;
+          if (bowP >= 1) box1.bowGroup.visible = false;
 
-          // 3. The 4 wide satin wrap-around bands slide cleanly outward & down as firm flat ribbons
+          // 2. BANANA-PEEL UNWRAPPING of the 4 wide cross-bands:
+          //    Each band is cut at the top center (s=0) and progressively peels off the box
+          //    from top to bottom as the peel hinge advances along the ribbon's exact arc length!
+          //    Everything below the hinge stays glued flush to the box; everything above curls
+          //    outward and drops gracefully downward in a true banana-peel arc!
+          const peelPhase = clamp((p - 0.06) / 0.94, 0, 1);
+          // Gravity-like acceleration as the peel progresses downward
+          const peelProg = Math.pow(peelPhase, 1.32);
+
+          const hingeTmp = new THREE.Vector3();
+          const secCenter = new THREE.Vector3();
+
           for (let si = 0; si < box1.wrapStrips.length; si++) {
             const st = box1.wrapStrips[si];
-            const outSlide = pa * 0.09 + pb * 0.88;
-            const dropY = pb * pb * 0.82;
-            st.mesh.position.set(
-              st.outward.x * outSlide,
-              pa * 0.02 - dropY,
-              st.outward.z * outSlide,
-            );
-            // Slight rigid tilt outward away from box wall as each band releases cleanly
-            st.mesh.rotation.set(
-              st.outward.z * (pa * 0.04 + pb * 0.22),
-              0,
-              -st.outward.x * (pa * 0.04 + pb * 0.22),
-            );
+            const posAttr = st.geo.attributes.position;
+            const totalLen = st.totalLen;
+            const peelS = peelProg * (totalLen + 1.15);
+            const clampedPeelS = Math.min(peelS, totalLen);
+            const pastEndDrop = Math.max(0, peelS - totalLen);
+
+            // Sample exact hinge position on the box surface at clampedPeelS
+            let hIdx = 0;
+            while (hIdx < st.segsU - 1 && st.arcLens[hIdx + 1] < clampedPeelS) hIdx++;
+            const s0 = st.arcLens[hIdx];
+            const s1 = st.arcLens[Math.min(st.segsU, hIdx + 1)];
+            const hFrac = s1 > s0 ? clamp((clampedPeelS - s0) / (s1 - s0), 0, 1) : 0;
+            hingeTmp.lerpVectors(st.pts[hIdx], st.pts[Math.min(st.segsU, hIdx + 1)], hFrac);
+
+            // Smoothly blend hinge orientation from lid top (horizontal) to side wall (vertical)
+            const wallBlend = clamp((clampedPeelS - (st.topCornerS - 0.16)) / 0.30, 0, 1);
+            const R = 0.25; // C1-continuous banana-peel curl radius (0..PI arc -> straight downward fall, ZERO kink!)
+
+            for (let i = 0; i <= st.segsU; i++) {
+              const s = st.arcLens[i];
+              if (s >= peelS) {
+                // Still glued firmly to the gift box!
+                secCenter.copy(st.pts[i]);
+              } else {
+                // Already peeled: C1-smooth banana-peel 180-deg arch (+Y -> +out -> -Y) then gravity hang!
+                const d = clampedPeelS - s;
+                const theta = Math.min(d / R, Math.PI);
+                const extra = Math.max(0, d - R * Math.PI);
+
+                // While hinge is on horizontal lid top: curl lifts slightly & folds outward past lid corner
+                const topTheta = Math.min(d / (R * 1.15), Math.PI * 0.85);
+                const topExtra = Math.max(0, d - R * 1.15 * Math.PI * 0.85);
+                const topOut = R * 1.15 * Math.sin(topTheta) + topExtra * 0.45 + d * 0.18;
+                const topY = R * 1.15 * (1 - Math.cos(topTheta)) * 0.35 - topExtra * 0.92;
+
+                // While hinge descends vertical wall: true C1 banana-peel arch (tangent +Y at hinge,
+                // arching cleanly outward to 2R at theta=PI, then hanging smoothly downward in -Y!)
+                const sideOut = R * (1 - Math.cos(theta)) + extra * 0.12;
+                const sideY = R * Math.sin(theta) - extra;
+
+                const offOut = lerp(topOut, sideOut, wallBlend);
+                const offY = lerp(topY, sideY, wallBlend) - pastEndDrop * 1.45;
+
+                secCenter.set(
+                  hingeTmp.x + st.outward.x * offOut,
+                  hingeTmp.y + offY,
+                  hingeTmp.z + st.outward.z * offOut,
+                );
+              }
+
+              const vi = i * 2;
+              const bi0 = vi * 3;
+              const bi1 = (vi + 1) * 3;
+              posAttr.array[bi0] = secCenter.x - st.side.x * st.hw;
+              posAttr.array[bi0 + 1] = secCenter.y - st.side.y * st.hw;
+              posAttr.array[bi0 + 2] = secCenter.z - st.side.z * st.hw;
+              posAttr.array[bi1] = secCenter.x + st.side.x * st.hw;
+              posAttr.array[bi1 + 1] = secCenter.y + st.side.y * st.hw;
+              posAttr.array[bi1 + 2] = secCenter.z + st.side.z * st.hw;
+            }
+
+            posAttr.needsUpdate = true;
+            st.geo.computeVertexNormals();
           }
 
-          // 4. Clean shimmering fade-out of the metallic bow & satin wrap bands during Phase B
-          const bowAlpha = pb <= 0.26 ? 1 : clamp(1 - (pb - 0.26) / 0.74, 0, 1);
-          box1.foilBowMat.opacity = bowAlpha;
-          box1.silkMat.opacity = clamp(1 - Math.max(0, (pb - 0.12) / 0.76), 0, 1);
-          box1.silkKnotMat.opacity = bowAlpha;
+          // Fade the peeled bands only near the very end as they finish dropping off the bottom
+          box1.silkMat.opacity = peelPhase <= 0.72 ? 1 : clamp(1 - (peelPhase - 0.72) / 0.28, 0, 1);
 
-          // 5. Hanging Three Kings gift tag glides forward & away cleanly
-          const tagClear = easeOutCubic(clamp(p / 0.24, 0, 1));
-          const tagDrift = easeInOutCubic(clamp((p - 0.16) / 0.84, 0, 1));
-          box1.tagPivot.position.set(
-            0.32 + tagClear * 0.26 + tagDrift * 1.25,
-            0.06 + tagClear * 0.06 - tagDrift * 1.18,
-            0.42 + tagClear * 0.38 + tagDrift * 0.78,
-          );
-          box1.tagPivot.rotation.set(tagDrift * 0.55, tagClear * 0.15 + tagDrift * 0.85, Math.sin(t * 2.1) * 0.05 + tagDrift * 0.45);
-          const tagAlpha = clamp(1 - Math.max(0, (p - 0.40) / 0.55), 0, 1);
-          box1.tagMatFront.opacity = tagAlpha;
-          box1.tagMatEdge.opacity = tagAlpha;
-
-          // 6. Delicate gold sparkles trailing as the star bow lifts off
+          // Delicate golden cut sparkles right at the top cut & along the falling peels
           ribbonDustTimer += dt;
-          if (p > 0.14 && p < 0.85 && ribbonDustTimer >= 0.085) {
+          if (p > 0.04 && p < 0.78 && ribbonDustTimer >= 0.085) {
             ribbonDustTimer = 0;
             const ang = Math.random() * TWO_PI;
-            const rad = 0.28 + pb * 0.95;
-            spawnBurst(new THREE.Vector3(Math.cos(ang) * rad, 1.15 + pb * 0.9, Math.sin(ang) * rad), {
+            const rad = 0.25 + peelProg * 1.15;
+            spawnBurst(new THREE.Vector3(Math.cos(ang) * rad, 1.05 - peelProg * 1.1, Math.sin(ang) * rad), {
               count: 5,
               colors: [0xfff2c2, 0xffd268, 0xffffff],
-              speed: 1.15,
-              upBias: 0.4,
-              gravity: 1.25,
-              life: 0.72,
-              spread: 0.28,
+              speed: 1.05,
+              upBias: 0.35,
+              gravity: 1.5,
+              life: 0.68,
+              spread: 0.22,
             });
           }
 
           if (p >= 1) {
             box1.ribbonGroup.visible = false;
-            box1.tagPivot.visible = false;
           }
         }
 

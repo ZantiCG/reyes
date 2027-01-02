@@ -1,5 +1,5 @@
-import { createGift3DEngine } from './scene3d.js?v=7';
-import { createSoundEngine, TRACKS } from './audio.js?v=7';
+import { createGift3DEngine } from './scene3d.js?v=8';
+import { createSoundEngine, TRACKS } from './audio.js?v=8';
 
 /* =========================================================================
  * 1. Personalized Profiles (?p=g | ?p=ga | ?p=s)
